@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鹘鹉骑自行车</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #e7f4ff; color: #17324d; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width: min(980px, calc(100% - 32px)); padding: 28px 0; }
+  h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 46px); }
+  p { margin: 0 0 16px; color: #4d6880; }
+  svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 18px; box-shadow: 0 14px 36px #17324d22; }
+</style>
+</head>
+<body>
+<main>
+  <h1>鹘鹉骑自行车</h1>
+  <p>一只鹘鹉沿着小路骑行。画面由 SVG 绘制，动画由页面脚本驱动。</p>
+  <svg id="scene" viewBox="0 0 960 420" role="img" aria-label="一只鹘鹉沿着小路骑自行车">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#79ccff"/>
+        <stop offset="1" stop-color="#fff6cf"/>
+      </linearGradient>
+    </defs>
+    <rect width="960" height="420" fill="url(#sky)"/>
+    <g id="cloud" fill="#fff">
+      <ellipse cx="0" cy="0" rx="48" ry="22"/>
+      <ellipse cx="38" cy="-12" rx="34" ry="20"/>
+      <ellipse cx="70" cy="4" rx="30" ry="16"/>
+    </g>
+    <path d="M0 292C140 262 190 326 330 292S530 258 680 300 850 332 960 286V420H0Z" fill="#86d06d"/>
+    <path d="M0 338H960" stroke="#ddd4c2" stroke-width="30"/>
+    <path id="dashes" d="M0 338H960" stroke="#fff" stroke-width="4" stroke-dasharray="26 20"/>
+    <g id="rider">
+      <g id="rear-wheel"></g>
+      <g id="front-wheel"></g>
+      <path d="M0 0L72-18L150-78L160 0" fill="none" stroke="#243746" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M72-18L78-92" stroke="#243746" stroke-width="7" stroke-linecap="round"/>
+      <path d="M150-78H118" stroke="#243746" stroke-width="7" stroke-linecap="round"/>
+      <rect x="58" y="-102" width="42" height="10" rx="5" fill="#243746"/>
+      <g id="crank">
+        <circle r="5" fill="#243746"/>
+        <line id="crank-arm" x1="0" y1="0" x2="0" y2="-24" stroke="#243746" stroke-width="5" stroke-linecap="round"/>
+        <circle id="pedal" cy="-24" r="5" fill="#f4d35e"/>
+      </g>
+      <g id="pelican">
+        <path id="wing" d="M-18-108C-72-150-112-126-84-82C-48-98-16-88 8-76Z" fill="#d7e4eb" stroke="#243746" stroke-width="4"/>
+        <ellipse cx="18" cy="-112" rx="58" ry="36" fill="#fffaf2" stroke="#243746" stroke-width="4"/>
+        <path d="M62-122C128-138 176-112 188-86C132-96 92-92 62-102Z" fill="#ffb703" stroke="#243746" stroke-width="4"/>
+        <path d="M138-98C168-84 180-66 160-60C142-74 126-86 114-94Z" fill="#fb8500"/>
+        <circle cx="34" cy="-126" r="6.5" fill="#243746"/>
+        <circle cx="36" cy="-128" r="2" fill="#fff"/>
+        <path id="near-leg" d="M4-84C-2-48 16-30 34-34" fill="none" stroke="#f4a261" stroke-width="8" stroke-linecap="round"/>
+        <path id="far-leg" d="M28-84C42-50 28-28 12-34" fill="none" stroke="#e08a45" stroke-width="8" stroke-linecap="round"/>
+      </g>
+    </g>
+  </svg>
+</main>
+<script>
+const rider = document.getElementById('rider');
+const crank = document.getElementById('crank');
+const rear = document.getElementById('rear-wheel');
+const front = document.getElementById('front-wheel');
+const wing = document.getElementById('wing');
+const cloud = document.getElementById('cloud');
+const dashes = document.getElementById('dashes');
+const spoke = '<circle r="36" fill="none" stroke="#243746" stroke-width="8"/><g stroke="#6d7c88" stroke-width="3"><path d="M0-24V24M-24 0H24M-17-17L17 17M-17 17L17-17"/></g><circle r="5" fill="#243746"/>';
+rear.innerHTML = spoke;
+front.innerHTML = spoke;
+rear.setAttribute('transform', 'translate(0 0)');
+front.setAttribute('transform', 'translate(160 0)');
+crank.setAttribute('transform', 'translate(72 -18)');
+function frame(now) {
+  const t = now / 1000;
+  const x = 390 + Math.sin(t * 0.7) * 250;
+  const bob = Math.sin(t * 10) * 2;
+  rider.setAttribute('transform', `translate(${x.toFixed(1)} ${330 + bob})`);
+  const angle = (t * 420) % 360;
+  rear.querySelector('g').setAttribute('transform', `rotate(${angle})`);
+  front.querySelector('g').setAttribute('transform', `rotate(${angle})`);
+  crank.querySelector('line').setAttribute('transform', `rotate(${angle})`);
+  crank.querySelector('#pedal').setAttribute('transform', `rotate(${angle})`);
+  wing.setAttribute('transform', `rotate(${Math.sin(t * 8) * 16} -18 -108)`);
+  cloud.setAttribute('transform', `translate(${((t * 28) % 1100) - 80} 78)`);
+  dashes.setAttribute('stroke-dashoffset', String((t * 150) % 46));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
