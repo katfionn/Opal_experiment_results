@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骷髅骑蜘蛛射箭</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1014; color: #e7eee4; font-family: "Segoe UI", "PingFang SC", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+  header, footer { padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: .04em; }
+  p { margin: 0; color: #9aab9c; font-size: 13px; }
+  canvas { width: 100%; height: 100%; display: block; background: #10161c; }
+  button { background: #1c2b22; color: #e7eee4; border: 1px solid #3d5c46; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  button:hover { background: #274233; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>骷髅骑蜘蛛，边走边射</h1>
+    <p id="status">夜林里，骷髅弓手骑着蜘蛛向前走，不断放箭。</p>
+  </div>
+  <button id="toggle" type="button">暂停</button>
+</header>
+<canvas id="stage" width="960" height="540" aria-label="骷髅小人骑在蜘蛛上边走边射箭"></canvas>
+<footer><p>纯前端 Canvas 动画，没有外部资源。</p></footer>
+<script>
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const toggle = document.getElementById("toggle");
+let running = true;
+let time = 0;
+let shots = 0;
+let shotCooldown = 0.2;
+const arrows = [];
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+function legStroke(points, width, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.stroke();
+}
+
+function drawScene(w, h, ground) {
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, "#1a2433");
+  sky.addColorStop(1, "#0d1412");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, ground);
+
+  ctx.fillStyle = "#f6f1e4";
+  ctx.beginPath();
+  ctx.arc(w * 0.8, h * 0.15, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#121820";
+  ctx.beginPath();
+  ctx.arc(w * 0.8 + 11, h * 0.15 - 3, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 10; i++) {
+    const x = ((i * 150 - time * (16 + i * 3)) % (w + 200)) - 100;
+    const tall = 80 + (i % 4) * 34;
+    ctx.fillStyle = i % 2 ? "#122016" : "#0c1812";
+    ctx.beginPath();
+    ctx.moveTo(x, ground + 2);
+    ctx.lineTo(x + 28, ground - tall);
+    ctx.lineTo(x + 58, ground + 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#17261b";
+  ctx.fillRect(0, ground, w, h - ground);
+  ctx.strokeStyle = "rgba(190, 210, 170, .18)";
+  for (let i = 0; i < 22; i++) {
+    const x = ((i * 64 - time * 110) % (w + 64)) - 32;
+    ctx.beginPath();
+    ctx.moveTo(x, ground + 10);
+    ctx.lineTo(x + 24, ground + 24);
+    ctx.stroke();
+  }
+}
+
+function drawSpider(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  const sockets = [-16, -6, 6, 18];
+  for (const side of [-1, 1]) {
+    sockets.forEach((sx, i) => {
+      const phase = time * 7 + i * 0.9 + (side < 0 ? Math.PI : 0);
+      const step = Math.sin(phase);
+      const planted = step > 0;
+      const reach = 58 + i * 10;
+      const hipX = sx;
+      const hipY = 2;
+      const kneeX = sx + side * (26 + i * 4);
+      const kneeY = planted ? -26 - i * 3 : -6;
+      const footX = sx + side * reach + step * 14;
+      const footY = planted ? 42 : 20;
+      legStroke([[hipX, hipY], [kneeX, kneeY], [footX, footY]], 6, "#100c0b");
+    });
+  }
+
+  ctx.fillStyle = "#2c241f";
+  ctx.beginPath();
+  ctx.ellipse(6, 8, 42, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3b312b";
+  ctx.beginPath();
+  ctx.ellipse(-26, -4, 18, 14, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e23d32";
+  ctx.beginPath(); ctx.arc(-28, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-20, -7, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawSkeleton(x, y) {
+  const bob = Math.sin(time * 7) * 3.5;
+  const cycle = (time % 0.48) / 0.48;
+  const drawing = cycle < 0.72;
+  const pull = drawing ? cycle / 0.72 : 0;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  const bone = "#f4f1e8";
+  ctx.strokeStyle = bone;
+  ctx.fillStyle = bone;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.arc(0, -48, 11, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#141414";
+  ctx.beginPath(); ctx.arc(-4, -50, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(4, -50, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = bone;
+  ctx.beginPath();
+  ctx.arc(0, -44, 5, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  legStroke([[0, -37], [0, -8]], 3, bone);
+  legStroke([[-8, -30], [8, -30]], 2, bone);
+  legStroke([[-7, -22], [7, -22]], 2, bone);
+
+  const bowX = 24;
+  const bowY = -32;
+  const stringX = bowX - 16 * pull;
+  legStroke([[-1, -30], [10, bowY + 6], [stringX, bowY]], 3, bone);
+  ctx.strokeStyle = "#d8c7a2";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(bowX, bowY, 18, -1.2, 1.2);
+  ctx.stroke();
+  ctx.strokeStyle = "#f3ead7";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(bowX + Math.sin(-1.2) * 18, bowY - Math.cos(-1.2) * 6);
+  ctx.lineTo(stringX, bowY);
+  ctx.lineTo(bowX + 15, bowY + 15);
+  ctx.stroke();
+  if (pull > 0.35) {
+    ctx.strokeStyle = "#ead9b4";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(stringX + 3, bowY);
+    ctx.lineTo(bowX + 20, bowY - 1);
+    ctx.stroke();
+    ctx.fillStyle = "#9ec4ff";
+    ctx.beginPath();
+    ctx.moveTo(stringX + 3, bowY);
+    ctx.lineTo(stringX - 4, bowY - 3);
+    ctx.lineTo(stringX - 4, bowY + 3);
+    ctx.fill();
+  }
+
+  const step = Math.sin(time * 7);
+  legStroke([[0, -8], [-8, 12], [-14 + step * 3, 24]], 3, bone);
+  legStroke([[0, -8], [8, 13], [2 - step * 3, 24]], 3, bone);
+  ctx.restore();
+  return { x: x + bowX + 16, y: y + bob + bowY, release: !drawing && cycle < 0.86 };
+}
+
+function drawArrows(dt, w) {
+  ctx.lineCap = "round";
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i];
+    a.vy += 46 * dt;
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+    const ang = Math.atan2(a.vy, a.vx);
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(ang);
+    ctx.strokeStyle = "#f0e2c4";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(12, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#e7d3a4";
+    ctx.beginPath();
+    ctx.moveTo(14, 0); ctx.lineTo(5, -3.5); ctx.lineTo(5, 3.5); ctx.fill();
+    ctx.strokeStyle = "#8eb6ff";
+    ctx.beginPath();
+    ctx.moveTo(-16, 0); ctx.lineTo(-9, -4);
+    ctx.moveTo(-16, 0); ctx.lineTo(-9, 4);
+    ctx.stroke();
+    ctx.restore();
+    if (a.x > w + 30 || a.y > canvas.clientHeight + 20) arrows.splice(i, 1);
+  }
+}
+
+let last = performance.now();
+let released = false;
+function frame(now) {
+  const dt = Math.min(0.034, (now - last) / 1000);
+  last = now;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const ground = h * 0.74;
+  const riderX = Math.max(180, w * 0.36);
+  const riderY = ground - 58;
+  if (running) {
+    time += dt;
+    shotCooldown -= dt;
+  }
+  const shot = { x: riderX + 40, y: riderY - 32, release: false };
+  const cycle = (time % 0.48) / 0.48;
+  shot.release = cycle >= 0.72 && cycle < 0.86;
+  if (running && shot.release && !released && shotCooldown <= 0) {
+    arrows.push({ x: shot.x, y: shot.y + Math.sin(time * 7) * 3.5, vx: 430, vy: -36 });
+    shots += 1;
+    released = true;
+    shotCooldown = 0.2;
+    statusEl.textContent = "\u8fb9\u8d70\u8fb9\u5c04 \u00b7 \u5df2\u5c04\u51fa " + shots + " \u652f\u7bad";
+  }
+  if (!shot.release) released = false;
+  drawScene(w, h, ground);
+  drawSpider(riderX - 6, riderY + 18);
+  drawSkeleton(riderX, riderY);
+  drawArrows(running ? dt : 0, w);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+toggle.addEventListener("click", () => {
+  running = !running;
+  toggle.textContent = running ? "\u6682\u505c" : "\u7ee7\u7eed";
+  if (running) last = performance.now();
+});
+</script>
+</body>
+</html>
