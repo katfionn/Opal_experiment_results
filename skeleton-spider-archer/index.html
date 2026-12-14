@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>骷髅蜘蛛弓箭手 · 2D 动画</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0b0d17;
+      color: #e6ecff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: min(1100px, 96vw);
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(140, 160, 255, 0.16);
+      background: #0f1324;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(12, 16, 32, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(160, 180, 255, 0.2);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      color: #dbe4ff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge strong {
+      color: #7ef9ff;
+      font-weight: 700;
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    button {
+      background: rgba(18, 24, 46, 0.82);
+      color: #e6ecff;
+      border: 1px solid rgba(150, 175, 255, 0.28);
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      backdrop-filter: blur(8px);
+    }
+
+    button:hover {
+      background: rgba(42, 54, 96, 0.9);
+      border-color: rgba(126, 249, 255, 0.55);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.active {
+      background: rgba(42, 122, 148, 0.55);
+      border-color: #7ef9ff;
+      color: #ffffff;
+    }
+
+    .hint {
+      background: rgba(12, 16, 32, 0.65);
+      border: 1px solid rgba(160, 180, 255, 0.14);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #a9b6dd;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap">
+    <canvas id="scene" width="1280" height="720"></canvas>
+
+    <div class="hud-top">
+      <div class="badge">
+        <span>💀 骷髅蜘蛛骑手</span>
+        <span>命中靶标: <strong id="score">0</strong></span>
+        <span>射出箭矢: <strong id="shots">0</strong></span>
+      </div>
+      <div class="badge" id="statusBadge">自动边走边射中</div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button id="toggleAuto" class="active">自动连射：开</button>
+        <button id="toggleWalk" class="active">行走：开</button>
+        <button id="speedBtn">速度：1.0x</button>
+        <button id="spawnTargetBtn">生成幽灵靶</button>
+      </div>
+      <div class="hint">移动鼠标瞄准 · 点击画布或按空格立刻射箭</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const shotsEl = document.getElementById("shots");
+    const statusBadge = document.getElementById("statusBadge");
+    const toggleAutoBtn = document.getElementById("toggleAuto");
+    const toggleWalkBtn = document.getElementById("toggleWalk");
+    const speedBtn = document.getElementById("speedBtn");
+    const spawnTargetBtn = document.getElementById("spawnTargetBtn");
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const GROUND_Y = 560;
+
+    const state = {
+      time: 0,
+      worldX: 0,
+      walking: true,
+      autoFire: true,
+      speedScale: 1,
+      score: 0,
+      shots: 0,
+      pointer: { x: 960, y: 360, active: false },
+      bowCharge: 0,
+      bowCooldown: 0.15,
+      recoil: 0,
+      riderX: 340,
+      riderY: GROUND_Y - 78,
+      aimAngle: -0.14
+    };
+
+    const arrows = [];
+    const particles = [];
+    const targets = [];
+
+    const stars = Array.from({ length: 75 }, (_, i) => ({
+      x: (i * 173) % W,
+      y: 30 + ((i * 97) % 300),
+      r: (i % 3) * 0.65 + 0.7,
+      twinkle: i * 0.7
+    }));
+
+    const fireflies = Array.from({ length: 24 }, (_, i) => ({
+      x: (i * 197) % W,
+      y: 260 + ((i * 71) % 270),
+      phase: i * 0.8,
+      speed: 18 + (i % 5) * 6
+    }));
+
+    function spawnTarget(x = W + 60) {
+      targets.push({
+        x,
+        y: 230 + Math.random() * 230,
+        r: 22 + Math.random() * 8,
+        bobPhase: Math.random() * Math.PI * 2,
+        vx: -(75 + Math.random() * 45),
+        hp: 1
+      });
+    }
+
+    for (let i = 0; i < 3; i++) {
+      spawnTarget(820 + i * 210);
+    }
+
+    function addParticle(x, y, vx, vy, color, size, life, gravity = 0) {
+      particles.push({ x, y, vx, vy, color, size, life, maxLife: life, gravity });
+    }
+
+    function shootArrow(angle) {
+      const shoulderX = state.riderX + 6;
+      const shoulderY = state.riderY - 58;
+      const speed = 820;
+      const tipX = shoulderX + Math.cos(angle) * 34;
+      const tipY = shoulderY + Math.sin(angle) * 34;
+
+      arrows.push({
+        x: tipX,
+        y: tipY,
+        vx: Math.cos(angle) * speed + (state.walking ? 80 : 0),
+        vy: Math.sin(angle) * speed,
+        angle,
+        life: 3.0,
+        stuck: false,
+        trail: []
+      });
+
+      state.shots += 1;
+      shotsEl.textContent = state.shots;
+      state.recoil = 1;
+      state.bowCharge = 0;
+      state.bowCooldown = 0.22;
+
+      for (let i = 0; i < 6; i++) {
+        const spread = angle + (Math.random() - 0.5) * 0.6;
+        addParticle(
+          tipX,
+          tipY,
+          Math.cos(spread) * (60 + Math.random() * 80),
+          Math.sin(spread) * (60 + Math.random() * 80),
+          "#7ef9ff",
+          2.5,
+          0.32
+        );
+      }
+    }
+
+    function updateStatus() {
+      if (state.walking && state.autoFire) {
+        statusBadge.textContent = "自动边走边射中";
+      } else if (state.walking) {
+        statusBadge.textContent = "行走中（手动射箭）";
+      } else if (state.autoFire) {
+        statusBadge.textContent = "原地连射中";
+      } else {
+        statusBadge.textContent = "待机瞄准";
+      }
+    }
+
+    toggleAutoBtn.addEventListener("click", () => {
+      state.autoFire = !state.autoFire;
+      toggleAutoBtn.classList.toggle("active", state.autoFire);
+      toggleAutoBtn.textContent = `自动连射：${state.autoFire ? "开" : "关"}`;
+      updateStatus();
+    });
+
+    toggleWalkBtn.addEventListener("click", () => {
+      state.walking = !state.walking;
+      toggleWalkBtn.classList.toggle("active", state.walking);
+      toggleWalkBtn.textContent = `行走：${state.walking ? "开" : "关"}`;
+      updateStatus();
+    });
+
+    const speeds = [1, 1.5, 2, 0.5];
+    let speedIdx = 0;
+    speedBtn.addEventListener("click", () => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      state.speedScale = speeds[speedIdx];
+      speedBtn.textContent = `速度：${state.speedScale.toFixed(1)}x`;
+    });
+
+    spawnTargetBtn.addEventListener("click", () => {
+      spawnTarget(W + 40);
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      state.pointer.x = ((e.clientX - rect.left) / rect.width) * W;
+      state.pointer.y = ((e.clientY - rect.top) / rect.height) * H;
+      state.pointer.active = true;
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      state.pointer.active = false;
+    });
+
+    canvas.addEventListener("mousedown", () => {
+      shootArrow(state.aimAngle);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        shootArrow(state.aimAngle);
+      }
+    });
+
+    function drawBackground() {
+      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      sky.addColorStop(0, "#090b16");
+      sky.addColorStop(0.55, "#141b35");
+      sky.addColorStop(1, "#1e2748");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, GROUND_Y);
+
+      // Stars
+      for (const s of stars) {
+        const alpha = 0.4 + 0.5 * Math.sin(state.time * 2 + s.twinkle);
+        ctx.fillStyle = `rgba(220, 232, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Moon
+      const moonX = 1040;
+      const moonY = 126;
+      const moonGlow = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 130);
+      moonGlow.addColorStop(0, "rgba(180, 215, 255, 0.35)");
+      moonGlow.addColorStop(1, "rgba(180, 215, 255, 0)");
+      ctx.fillStyle = moonGlow;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 130, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e8f0ff";
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Parallax far mountains
+      ctx.fillStyle = "#131932";
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      for (let x = 0; x <= W + 80; x += 80) {
+        const wx = x + state.worldX * 0.14;
+        const h = 110 + Math.sin(wx * 0.0045) * 45 + Math.cos(wx * 0.011) * 24;
+        ctx.lineTo(x, GROUND_Y - h);
+      }
+      ctx.lineTo(W, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Parallax dead trees / pillars
+      const spacing = 220;
+      const offset = (state.worldX * 0.42) % spacing;
+      ctx.fillStyle = "#0e1326";
+      for (let x = -offset - spacing; x < W + spacing; x += spacing) {
+        ctx.fillRect(x + 40, GROUND_Y - 135, 16, 135);
+        ctx.beginPath();
+        ctx.moveTo(x + 48, GROUND_Y - 105);
+        ctx.lineTo(x + 18, GROUND_Y - 140);
+        ctx.lineTo(x + 26, GROUND_Y - 144);
+        ctx.lineTo(x + 52, GROUND_Y - 114);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x + 52, GROUND_Y - 88);
+        ctx.lineTo(x + 86, GROUND_Y - 124);
+        ctx.lineTo(x + 80, GROUND_Y - 129);
+        ctx.lineTo(x + 48, GROUND_Y - 98);
+        ctx.fill();
+      }
+
+      // Ground
+      const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+      groundGrad.addColorStop(0, "#1c2238");
+      groundGrad.addColorStop(0.18, "#121626");
+      groundGrad.addColorStop(1, "#090b12");
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+      ctx.strokeStyle = "#394874";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(W, GROUND_Y);
+      ctx.stroke();
+
+      // Ground stones scrolling
+      const tileW = 90;
+      const gOff = state.worldX % tileW;
+      ctx.fillStyle = "#263052";
+      for (let x = -gOff; x < W + tileW; x += tileW) {
+        ctx.fillRect(x + 10, GROUND_Y + 18, 34, 6);
+        ctx.fillRect(x + 54, GROUND_Y + 38, 22, 5);
+      }
+
+      // Fireflies
+      for (const f of fireflies) {
+        const fx = ((f.x - state.worldX * 0.5 + state.time * f.speed) % (W + 40) + (W + 40)) % (W + 40) - 20;
+        const fy = f.y + Math.sin(state.time * 2.2 + f.phase) * 14;
+        const alpha = 0.35 + 0.45 * Math.sin(state.time * 3 + f.phase);
+        ctx.fillStyle = `rgba(126, 249, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function solveTwoBoneIK(x0, y0, tx, ty, l1, l2, flip = -1) {
+      const dx = tx - x0;
+      const dy = ty - y0;
+      const dist = Math.min(l1 + l2 - 0.5, Math.max(Math.abs(l1 - l2) + 0.5, Math.hypot(dx, dy)));
+      const baseAngle = Math.atan2(dy, dx);
+      const cosA = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
+      const angleA = Math.acos(Math.max(-1, Math.min(1, cosA)));
+      const jointAngle = baseAngle + flip * angleA;
+      return {
+        jx: x0 + Math.cos(jointAngle) * l1,
+        jy: y0 + Math.sin(jointAngle) * l1
+      };
+    }
+
+    function drawSpiderAndSkeleton() {
+      const walkCycle = state.walking ? state.time * 9.5 : state.time * 1.6;
+      const bob = state.walking ? Math.sin(walkCycle * 2) * 4.5 : Math.sin(state.time * 2.5) * 1.5;
+
+      const bodyX = state.riderX;
+      const bodyY = GROUND_Y - 76 + bob;
+      state.riderY = bodyY;
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(bodyX - 8, GROUND_Y + 6, 86, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spider leg configs: [hipOffsetX, hipOffsetY, restFootX, phase, isFront, flip]
+      const backLegs = [
+        [-20, 4, -84, Math.PI * 0.5, false, -1],
+        [-2, 6, -42, Math.PI * 1.5, false, -1],
+        [14, 6, 48, 0, true, -1],
+        [28, 3, 92, Math.PI, true, -1]
+      ];
+
+      const frontLegs = [
+        [-26, 8, -98, Math.PI * 1.5, false, -1],
+        [-6, 10, -52, Math.PI * 0.5, false, -1],
+        [16, 10, 56, Math.PI, true, -1],
+        [32, 7, 104, 0, true, -1]
+      ];
+
+      function renderLegSet(legs, color, width) {
+        ctx.strokeStyle = color;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const [ox, oy, footOffsetX, phase, isRight, flip] of legs) {
+          const hipX = bodyX + ox;
+          const hipY = bodyY + oy;
+          const stride = state.walking ? Math.sin(walkCycle + phase) * 24 : 0;
+          const lift = state.walking ? Math.max(0, -Math.cos(walkCycle + phase)) * 22 : 0;
+
+          const footX = bodyX + footOffsetX + stride;
+          const footY = GROUND_Y - lift;
+          const knee = solveTwoBoneIK(hipX, hipY, footX, footY, 54, 64, isRight ? -1 : 1);
+
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(hipX, hipY);
+          ctx.lineTo(knee.jx, knee.jy);
+          ctx.lineTo(footX, footY);
+          ctx.stroke();
+
+          ctx.fillStyle = "#5c4a78";
+          ctx.beginPath();
+          ctx.arc(knee.jx, knee.jy, width * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dust kick when foot lands
+          if (state.walking && lift < 1.2 && Math.random() < 0.16) {
+            addParticle(footX, GROUND_Y - 2, -30 - Math.random() * 35, -10 - Math.random() * 25, "rgba(155, 170, 210, 0.45)", 3, 0.35, 60);
+          }
+        }
+      }
+
+      // Back 4 legs
+      renderLegSet(backLegs, "#1b1629", 6);
+
+      // Spider abdomen (back bulb)
+      ctx.save();
+      ctx.translate(bodyX - 44, bodyY - 8 + Math.sin(walkCycle * 2 + 0.6) * 2.5);
+      ctx.rotate(-0.18);
+      const abGrad = ctx.createRadialGradient(-8, -10, 6, 0, 0, 44);
+      abGrad.addColorStop(0, "#4c3966");
+      abGrad.addColorStop(0.6, "#281e3b");
+      abGrad.addColorStop(1, "#140f20");
+      ctx.fillStyle = abGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 42, 31, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6e5494";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Red hourglass / arcane mark on spider abdomen
+      ctx.fillStyle = "#ff3b6b";
+      ctx.beginPath();
+      ctx.moveTo(-12, -10);
+      ctx.lineTo(0, -3);
+      ctx.lineTo(-12, 4);
+      ctx.lineTo(-6, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Spider cephalothorax (front body)
+      ctx.save();
+      ctx.translate(bodyX + 16, bodyY + 2);
+      const headGrad = ctx.createRadialGradient(4, -6, 4, 0, 0, 30);
+      headGrad.addColorStop(0, "#4a3863");
+      headGrad.addColorStop(1, "#1a1428");
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 28, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6e5494";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Fangs
+      ctx.fillStyle = "#d9d2e9";
+      ctx.beginPath();
+      ctx.moveTo(22, 6);
+      ctx.quadraticCurveTo(34, 14, 26, 22);
+      ctx.quadraticCurveTo(25, 13, 18, 10);
+      ctx.fill();
+
+      // Spider glowing eyes
+      const eyePositions = [[18, -6, 4], [24, -2, 3], [13, -10, 2.5]];
+      for (const [ex, ey, er] of eyePositions) {
+        ctx.fillStyle = "#ff335f";
+        ctx.shadowColor = "#ff335f";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(ex, ey, er, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      // Front 4 legs
+      renderLegSet(frontLegs, "#2d2342", 7.5);
+
+      // --- SKELETON RIDER ---
+      const riderBaseX = bodyX + 2;
+      const riderBaseY = bodyY - 22;
+      const lean = state.walking ? 0.08 : 0.02;
+
+      ctx.save();
+      ctx.translate(riderBaseX, riderBaseY);
+      ctx.rotate(lean);
+
+      // Tattered cape fluttering behind
+      ctx.fillStyle = "#7a1f3d";
+      ctx.beginPath();
+      ctx.moveTo(-4, -36);
+      const wave1 = Math.sin(state.time * 9) * 8;
+      const wave2 = Math.cos(state.time * 7) * 10;
+      ctx.quadraticCurveTo(-36, -30 + wave1, -68, -12 + wave2);
+      ctx.lineTo(-56, 6 + wave1);
+      ctx.quadraticCurveTo(-28, -4, -6, -14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Skeleton legs straddling spider
+      ctx.strokeStyle = "#e8e3d5";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-2, -4);
+      ctx.lineTo(14, 8);
+      ctx.lineTo(8, 26);
+      ctx.stroke();
+
+      // Pelvis
+      ctx.fillStyle = "#dcd5c5";
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spine
+      ctx.strokeStyle = "#e8e3d5";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(2, -38);
+      ctx.stroke();
+
+      // Ribcage
+      ctx.strokeStyle = "#f2ede2";
+      ctx.lineWidth = 3.2;
+      for (let i = 0; i < 4; i++) {
+        const ry = -32 + i * 6.5;
+        const rw = 11 - i * 1.1;
+        ctx.beginPath();
+        ctx.ellipse(3, ry, rw, 2.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Skull
+      ctx.save();
+      ctx.translate(4, -52);
+      ctx.rotate(Math.max(-0.35, Math.min(0.35, state.aimAngle * 0.45)));
+      ctx.fillStyle = "#f4efe6";
+      ctx.beginPath();
+      ctx.arc(0, -4, 15, Math.PI * 0.9, Math.PI * 2.15);
+      ctx.lineTo(13, 8);
+      ctx.lineTo(-9, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Jaw & teeth
+      ctx.fillStyle = "#dfd8ca";
+      ctx.fillRect(-5, 7, 15, 6);
+      ctx.strokeStyle = "#4d4640";
+      ctx.lineWidth = 1.4;
+      for (let tx = -2; tx <= 8; tx += 3.5) {
+        ctx.beginPath();
+        ctx.moveTo(tx, 7);
+        ctx.lineTo(tx, 13);
+        ctx.stroke();
+      }
+
+      // Glowing eye sockets
+      ctx.fillStyle = "#181520";
+      ctx.beginPath();
+      ctx.arc(6, -3, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7ef9ff";
+      ctx.shadowColor = "#7ef9ff";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(7, -3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      // Bow & Arms aimed at aimAngle
+      ctx.save();
+      ctx.translate(4, -35);
+      ctx.rotate(state.aimAngle - lean);
+
+      const drawPull = state.bowCharge * 15 - state.recoil * 5;
+      const bowX = 28;
+
+      // Far arm holding bow
+      ctx.strokeStyle = "#dcd5c5";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(14, 2);
+      ctx.lineTo(bowX, 0);
+      ctx.stroke();
+
+      // Bow limbs
+      ctx.strokeStyle = "#b87a42";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(bowX - 6, -24);
+      ctx.quadraticCurveTo(bowX + 12, 0, bowX - 6, 24);
+      ctx.stroke();
+
+      // Bowstring
+      const stringPullX = bowX - 6 - Math.max(0, drawPull);
+      ctx.strokeStyle = "#d9e4ff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bowX - 6, -24);
+      ctx.lineTo(stringPullX, 0);
+      ctx.lineTo(bowX - 6, 24);
+      ctx.stroke();
+
+      // Nocked arrow (while drawing)
+      if (state.bowCharge > 0.05) {
+        ctx.strokeStyle = "#f2e5c6";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(stringPullX, 0);
+        ctx.lineTo(stringPullX + 36, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = "#7ef9ff";
+        ctx.beginPath();
+        ctx.moveTo(stringPullX + 42, 0);
+        ctx.lineTo(stringPullX + 33, -4);
+        ctx.lineTo(stringPullX + 33, 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Near arm pulling bowstring
+      ctx.strokeStyle = "#f4efe6";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(stringPullX * 0.45, 9);
+      ctx.lineTo(stringPullX, 0);
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawTargets() {
+      for (const t of targets) {
+        const y = t.y + Math.sin(state.time * 3 + t.bobPhase) * 14;
+        t.renderY = y;
+
+        const glow = ctx.createRadialGradient(t.x, y, 4, t.x, y, t.r * 1.8);
+        glow.addColorStop(0, "rgba(126, 249, 255, 0.38)");
+        glow.addColorStop(1, "rgba(126, 249, 255, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(t.x, y, t.r * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(182, 232, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(t.x, y, t.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#7ef9ff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Cute ghost eyes
+        ctx.fillStyle = "#10182d";
+        ctx.beginPath();
+        ctx.arc(t.x - 7, y - 3, 3.2, 0, Math.PI * 2);
+        ctx.arc(t.x + 5, y - 3, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawArrows() {
+      for (const a of arrows) {
+        if (a.trail.length > 1) {
+          for (let i = 1; i < a.trail.length; i++) {
+            const p0 = a.trail[i - 1];
+            const p1 = a.trail[i];
+            ctx.strokeStyle = `rgba(126, 249, 255, ${(i / a.trail.length) * 0.45})`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.angle);
+
+        ctx.strokeStyle = "#f2e5c6";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+
+        // Fletching
+        ctx.fillStyle = "#ff4f7d";
+        ctx.beginPath();
+        ctx.moveTo(-26, 0);
+        ctx.lineTo(-32, -5);
+        ctx.lineTo(-22, -1);
+        ctx.lineTo(-32, 5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing arrowhead
+        ctx.fillStyle = "#7ef9ff";
+        ctx.beginPath();
+        ctx.moveTo(17, 0);
+        ctx.lineTo(8, -4.5);
+        ctx.lineTo(8, 4.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function update(dt) {
+      const scaledDt = dt * state.speedScale;
+      state.time += scaledDt;
+
+      if (state.walking) {
+        state.worldX += 165 * scaledDt;
+      }
+
+      state.recoil = Math.max(0, state.recoil - scaledDt * 6);
+
+      // Aim calculation
+      const shoulderX = state.riderX + 6;
+      const shoulderY = state.riderY - 58;
+      if (state.pointer.active) {
+        state.aimAngle = Math.atan2(state.pointer.y - shoulderY, Math.max(40, state.pointer.x - shoulderX));
+      } else if (targets.length > 0) {
+        const target = targets.reduce((best, t) => (t.x > shoulderX + 40 && (!best || t.x < best.x) ? t : best), null);
+        if (target) {
+          const ty = target.renderY ?? target.y;
+          state.aimAngle = Math.atan2(ty - shoulderY - 18, target.x - shoulderX);
+        } else {
+          state.aimAngle = -0.14 + Math.sin(state.time * 1.8) * 0.1;
+        }
+      }
+
+      // Auto draw & shoot
+      if (state.autoFire) {
+        if (state.bowCooldown > 0) {
+          state.bowCooldown -= scaledDt;
+        } else {
+          state.bowCharge = Math.min(1, state.bowCharge + scaledDt * 1.9);
+          if (state.bowCharge >= 1) {
+            shootArrow(state.aimAngle);
+          }
+        }
+      } else {
+        state.bowCharge = Math.min(0.85, state.bowCharge + scaledDt * 2.2);
+      }
+
+      // Update arrows
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const a = arrows[i];
+        a.life -= scaledDt;
+        if (!a.stuck) {
+          a.trail.push({ x: a.x, y: a.y });
+          if (a.trail.length > 9) a.trail.shift();
+
+          a.vy += 380 * scaledDt;
+          a.x += a.vx * scaledDt;
+          a.y += a.vy * scaledDt;
+          a.angle = Math.atan2(a.vy, a.vx);
+
+          // Ground hit
+          if (a.y >= GROUND_Y) {
+            a.y = GROUND_Y;
+            a.stuck = true;
+            a.life = Math.min(a.life, 0.9);
+          }
+
+          // Target hit check
+          for (let j = targets.length - 1; j >= 0; j--) {
+            const t = targets[j];
+            const ty = t.renderY ?? t.y;
+            if (Math.hypot(a.x - t.x, a.y - ty) <= t.r + 12) {
+              state.score += 1;
+              scoreEl.textContent = state.score;
+              for (let k = 0; k < 18; k++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 60 + Math.random() * 180;
+                addParticle(t.x, ty, Math.cos(ang) * spd, Math.sin(ang) * spd, k % 2 === 0 ? "#7ef9ff" : "#ffffff", 3.2, 0.55, 120);
+              }
+              targets.splice(j, 1);
+              arrows.splice(i, 1);
+              spawnTarget(W + 60 + Math.random() * 180);
+              break;
+            }
+          }
+        } else if (state.walking) {
+          a.x -= 165 * scaledDt;
+        }
+
+        if (a && (a.life <= 0 || a.x > W + 120 || a.x < -120)) {
+          const idx = arrows.indexOf(a);
+          if (idx !== -1) arrows.splice(idx, 1);
+        }
+      }
+
+      // Update targets
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i];
+        t.x += (t.vx - (state.walking ? 65 : 0)) * scaledDt;
+        if (t.x < -80) {
+          targets.splice(i, 1);
+          spawnTarget(W + 50 + Math.random() * 140);
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= scaledDt;
+        p.vy += p.gravity * scaledDt;
+        p.x += p.vx * scaledDt;
+        p.y += p.vy * scaledDt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      update(dt);
+      drawBackground();
+      drawTargets();
+      drawSpiderAndSkeleton();
+      drawArrows();
+      drawParticles();
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
