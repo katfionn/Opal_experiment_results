@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="一只戴着复古骑行帽的鹈鹕沿着海岸公路踩踏自行车的纯前端 2D 交互动画">
+<title>鹈鹕骑自行车 · 2D 海岸骑行动画</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #6ec6ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .hud-header {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    left: max(20px, env(safe-area-inset-left));
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  }
+  .hud-title {
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 10px rgba(15, 23, 42, 0.28);
+  }
+  .hud-sub {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  }
+  .hud-controls {
+    position: fixed;
+    bottom: max(22px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 18px;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 24px);
+  }
+  .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+    white-space: nowrap;
+  }
+  .ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+  .ctrl-btn:active {
+    transform: scale(0.95);
+  }
+  .ctrl-btn.primary {
+    background: #f59e0b;
+    border-color: #fbbf24;
+    color: #1e1b18;
+  }
+  .ctrl-btn.primary:hover {
+    background: #fbbf24;
+  }
+  .speed-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    height: 36px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .speed-group input[type="range"] {
+    width: 76px;
+    accent-color: #fbbf24;
+    cursor: pointer;
+  }
+  @media (max-width: 600px) {
+    .hud-sub { display: none; }
+    .ctrl-btn { padding: 0 11px; font-size: 12px; height: 34px; }
+    .speed-group { height: 34px; padding: 0 8px; }
+    .speed-group input[type="range"] { width: 58px; }
+  }
+</style>
+</head>
+<body>
+  <div class="hud-header">
+    <span class="badge">2D CANVAS · IK PEDALING</span>
+    <h1 class="hud-title">鹈鹕的海岸骑行</h1>
+    <p class="hud-sub">点击画面或按空格/B键鸣铃 · 双腿逆运动学实时贴合脚踏</p>
+  </div>
+
+  <canvas id="scene" aria-label="一只鹈鹕沿着海岸公路骑自行车的2D动画"></canvas>
+
+  <div class="hud-controls" role="toolbar" aria-label="动画控制栏">
+    <button class="ctrl-btn" id="btn-toggle" type="button">⏸ 暂停</button>
+    <button class="ctrl-btn primary" id="btn-bell" type="button">🔔 叮铃铃</button>
+    <button class="ctrl-btn" id="btn-boost" type="button">💨 冲刺</button>
+    <button class="ctrl-btn" id="btn-theme" type="button">🌅 切换时段</button>
+    <label class="speed-group" title="调节骑行速度">
+      <span>速度</span>
+      <input id="speed-slider" type="range" min="0.4" max="2.4" step="0.1" value="1.0">
+    </label>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+
+  const btnToggle = document.getElementById('btn-toggle');
+  const btnBell = document.getElementById('btn-bell');
+  const btnBoost = document.getElementById('btn-boost');
+  const btnTheme = document.getElementById('btn-theme');
+  const speedSlider = document.getElementById('speed-slider');
+
+  // 主题配色配置：晴朗午后 / 落日余晖 / 星夜海风
+  const THEMES = [
+    {
+      name: '晴朗午后',
+      icon: '☀️',
+      skyTop: '#38bdf8',
+      skyMid: '#bae6fd',
+      skyBottom: '#fef9c3',
+      sunColor: '#fde047',
+      sunGlow: 'rgba(253, 224, 71, 0.35)',
+      sunYRatio: 0.18,
+      seaTop: '#0284c7',
+      seaBottom: '#38bdf8',
+      hillFar: '#6ee7b7',
+      hillNear: '#34d399',
+      grass: '#22c55e',
+      roadTop: '#475569',
+      roadBottom: '#334155',
+      cloudAlpha: 0.92,
+      isNight: false
+    },
+    {
+      name: '落日余晖',
+      icon: '🌅',
+      skyTop: '#312e81',
+      skyMid: '#f43f5e',
+      skyBottom: '#fde68a',
+      sunColor: '#fb923c',
+      sunGlow: 'rgba(251, 146, 60, 0.45)',
+      sunYRatio: 0.46,
+      seaTop: '#9d174d',
+      seaBottom: '#f97316',
+      hillFar: '#4c1d95',
+      hillNear: '#311042',
+      grass: '#1e1b4b',
+      roadTop: '#27272a',
+      roadBottom: '#18181b',
+      cloudAlpha: 0.78,
+      isNight: false
+    },
+    {
+      name: '星夜海风',
+      icon: '🌙',
+      skyTop: '#090d16',
+      skyMid: '#1e1b4b',
+      skyBottom: '#312e81',
+      sunColor: '#fef08a',
+      sunGlow: 'rgba(254, 240, 138, 0.25)',
+      sunYRatio: 0.2,
+      seaTop: '#0f172a',
+      seaBottom: '#1e3a8a',
+      hillFar: '#1e293b',
+      hillNear: '#0f172a',
+      grass: '#064e3b',
+      roadTop: '#1e293b',
+      roadBottom: '#0f172a',
+      cloudAlpha: 0.25,
+      isNight: true
+    }
+  ];
+
+  const state = {
+    running: true,
+    themeIdx: 0,
+    baseSpeed: 1.0,
+    boostTimer: 0,
+    distance: 0,
+    pedalAngle: 0,
+    time: 0,
+    bellTimer: 0,
+    blinkTimer: 0,
+    isBlinking: false,
+    rings: [],
+    notes: [],
+    dust: [],
+    windLines: []
+  };
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  // 静态环境装饰元素
+  const clouds = Array.from({ length: 7 }, (_, i) => ({
+    x: (i / 7) * 1600,
+    y: 55 + (i % 3) * 42,
+    scale: 0.75 + (i % 4) * 0.22,
+    speed: 14 + (i % 3) * 7
+  }));
+
+  const gulls = Array.from({ length: 5 }, (_, i) => ({
+    x: 180 + i * 280,
+    y: 95 + (i % 3) * 38,
+    phase: i * 1.4,
+    speed: 32 + (i % 2) * 14
+  }));
+
+  const stars = Array.from({ length: 55 }, (_, i) => ({
+    rx: ((i * 197) % 1000) / 1000,
+    ry: ((i * 313) % 1000) / 1000 * 0.45,
+    r: 1 + (i % 3) * 0.6,
+    twinkle: i * 0.9
+  }));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Web Audio 合成清脆双音自行车铃声
+  let audioCtx = null;
+  function playBellSound() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      [0, 0.13].forEach((offset, idx) => {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        const baseFreq = idx === 0 ? 1568 : 2093;
+        osc1.frequency.setValueAtTime(baseFreq, now + offset);
+        osc2.frequency.setValueAtTime(baseFreq * 1.5, now + offset);
+
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.42);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now + offset);
+        osc2.start(now + offset);
+        osc1.stop(now + offset + 0.45);
+        osc2.stop(now + offset + 0.45);
+      });
+    } catch (e) {
+      // 忽略静音或受限环境错误
+    }
+  }
+
+  function triggerBell() {
+    state.bellTimer = 0.85;
+    playBellSound();
+    state.rings.push({ r: 8, alpha: 0.95 });
+    const symbols = ['♪', '♫', '♬'];
+    for (let i = 0; i < 3; i++) {
+      state.notes.push({
+        x: 52 + i * 10,
+        y: -115 - i * 8,
+        vx: 25 + Math.random() * 25,
+        vy: -45 - Math.random() * 25,
+        alpha: 1,
+        char: symbols[i % symbols.length]
+      });
+    }
+  }
+
+  function triggerBoost() {
+    state.boostTimer = 1.6;
+  }
+
+  // 2D 两段式逆运动学求解器（髋关节 -> 膝关节 -> 脚踏）
+  function solveTwoBoneIK(hipX, hipY, footX, footY, len1, len2, bendDir) {
+    const dx = footX - hipX;
+    const dy = footY - hipY;
+    const maxReach = (len1 + len2) * 0.985;
+    const minReach = Math.abs(len1 - len2) + 2;
+    let dist = Math.hypot(dx, dy);
+    dist = Math.max(minReach, Math.min(maxReach, dist));
+
+    const baseAngle = Math.atan2(dy, dx);
+    const cosA = (len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist);
+    const clampedCos = Math.max(-1, Math.min(1, cosA));
+    const offsetAngle = Math.acos(clampedCos);
+    const thighAngle = baseAngle + bendDir * offsetAngle;
+
+    return {
+      kneeX: hipX + Math.cos(thighAngle) * len1,
+      kneeY: hipY + Math.sin(thighAngle) * len1
+    };
+  }
+
+  function drawCloud(x, y, scale, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.arc(26, -8, 34, 0, Math.PI * 2);
+    ctx.arc(58, -4, 28, 0, Math.PI * 2);
+    ctx.arc(82, 4, 20, 0, Math.PI * 2);
+    ctx.arc(-22, 6, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGull(g, t) {
+    const flap = Math.sin(t * 6.5 + g.phase) * 9;
+    ctx.save();
+    ctx.translate(g.x, g.y + Math.sin(t * 2 + g.phase) * 5);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-14, flap);
+    ctx.quadraticCurveTo(-6, -6, 0, 0);
+    ctx.quadraticCurveTo(6, -6, 14, flap);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSailboat(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    // 船体
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(24, 0);
+    ctx.lineTo(16, 8);
+    ctx.lineTo(-15, 8);
+    ctx.closePath();
+    ctx.fill();
+    // 船帆
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(18, -3);
+    ctx.lineTo(0, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.moveTo(-2, -28);
+    ctx.lineTo(-15, -3);
+    ctx.lineTo(-2, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPalmTree(x, groundY, scale) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(scale, scale);
+    // 弯曲树干
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-14, -65, 8, -135);
+    ctx.stroke();
+
+    // 树叶
+    ctx.translate(8, -135);
+    const leafAngles = [-2.5, -1.8, -0.9, -0.2, 0.5, 1.1];
+    leafAngles.forEach((ang, idx) => {
+      ctx.save();
+      ctx.rotate(ang + Math.sin(state.time * 2.2 + idx) * 0.05);
+      ctx.fillStyle = idx % 2 === 0 ? '#15803d' : '#16a34a';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(32, -16, 62, 10);
+      ctx.quadraticCurveTo(30, 2, 0, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawWheel(cx, cy, radius, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 轮胎外圈与内圈
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 9;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 旋转轮辐
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.6;
+    const spokes = 12;
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * (radius - 4), Math.sin(a) * (radius - 4));
+      ctx.stroke();
+    }
+    // 反光片
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(radius * 0.45, -2.5, 9, 5);
+    ctx.restore();
+
+    // 轮毂
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawLegAndFoot(hipX, hipY, pedalX, pedalY, isFront) {
+    const ik = solveTwoBoneIK(hipX, hipY, pedalX, pedalY, 36, 38, 1);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 大腿与小腿
+    ctx.strokeStyle = isFront ? '#fb923c' : '#ea580c';
+    ctx.lineWidth = 7.5;
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY);
+    ctx.lineTo(ik.kneeX, ik.kneeY);
+    ctx.lineTo(pedalX, pedalY - 3);
+    ctx.stroke();
+
+    // 关节高光
+    ctx.fillStyle = isFront ? '#fdba74' : '#f97316';
+    ctx.beginPath();
+    ctx.arc(ik.kneeX, ik.kneeY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 蹼足
+    ctx.fillStyle = isFront ? '#f97316' : '#c2410c';
+    ctx.beginPath();
+    ctx.moveTo(pedalX - 7, pedalY - 2);
+    ctx.lineTo(pedalX + 14, pedalY - 1);
+    ctx.lineTo(pedalX + 12, pedalY + 4);
+    ctx.lineTo(pedalX - 8, pedalY + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // 脚踏板
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(pedalX - 10, pedalY + 2, 20, 5);
+    ctx.restore();
+  }
+
+  function drawPelicanAndBike(centerX, roadY, isNight) {
+    const wheelR = 46;
+    const rearX = -68;
+    const frontX = 68;
+    const wheelY = -wheelR;
+
+    const bbX = -10; // 五通中轴
+    const bbY = -44;
+    const seatPostTopX = -32;
+    const seatPostTopY = -104;
+    const headTubeTopX = 44;
+    const headTubeTopY = -108;
+    const headTubeBotX = 52;
+    const headTubeBotY = -82;
+
+    const crankR = 17;
+    const rightPedalX = bbX + Math.cos(state.pedalAngle) * crankR;
+    const rightPedalY = bbY + Math.sin(state.pedalAngle) * crankR;
+    const leftPedalX = bbX + Math.cos(state.pedalAngle + Math.PI) * crankR;
+    const leftPedalY = bbY + Math.sin(state.pedalAngle + Math.PI) * crankR;
+
+    // 鹈鹕身体随踩踏节拍轻微上下律动
+    const bodyBob = Math.sin(state.pedalAngle * 2) * 3.2;
+    const hipX = seatPostTopX + 2;
+    const hipY = seatPostTopY - 14 + bodyBob;
+
+    ctx.save();
+    ctx.translate(centerX, roadY);
+
+    // 地面投影
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 118, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1. 远侧（左）腿与曲柄
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(bbX, bbY);
+    ctx.lineTo(leftPedalX, leftPedalY);
+    ctx.stroke();
+    drawLegAndFoot(hipX + 4, hipY, leftPedalX, leftPedalY, false);
+
+    // 2. 前后车轮
+    const wheelRot = state.distance / wheelR;
+    drawWheel(rearX, wheelY, wheelR, wheelRot);
+    drawWheel(frontX, wheelY, wheelR, wheelRot);
+
+    // 3. 车架（经典湖蓝涂装）
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 6.5;
+
+    // 后三角
+    ctx.beginPath();
+    ctx.moveTo(rearX, wheelY);
+    ctx.lineTo(seatPostTopX, seatPostTopY);
+    ctx.lineTo(bbX, bbY);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 主三角 + 前叉
+    ctx.beginPath();
+    ctx.moveTo(seatPostTopX, seatPostTopY);
+    ctx.lineTo(headTubeTopX, headTubeTopY);
+    ctx.lineTo(headTubeBotX, headTubeBotY);
+    ctx.lineTo(bbX, bbY);
+    ctx.moveTo(headTubeBotX, headTubeBotY);
+    ctx.lineTo(frontX, wheelY);
+    ctx.stroke();
+
+    // 挡泥板
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(rearX, wheelY, wheelR + 6, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(frontX, wheelY, wheelR + 6, -Math.PI * 0.82, -Math.PI * 0.22);
+    ctx.stroke();
+
+    // 牙盘与链条
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(bbX, bbY - 10);
+    ctx.lineTo(rearX, wheelY - 5);
+    ctx.moveTo(bbX, bbY + 10);
+    ctx.lineTo(rearX, wheelY + 5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(bbX, bbY, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(bbX, bbY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. 车座立管与棕色皮座
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(seatPostTopX, seatPostTopY);
+    ctx.lineTo(seatPostTopX - 3, seatPostTopY - 14);
+    ctx.stroke();
+
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.ellipse(seatPostTopX - 4, seatPostTopY - 16, 17, 6.5, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. 车把、车铃、前车灯与编织车筐
+    const handleX = headTubeTopX - 8;
+    const handleY = headTubeTopY - 22;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(headTubeTopX, headTubeTopY);
+    ctx.lineTo(headTubeTopX - 2, handleY);
+    ctx.lineTo(handleX - 6, handleY + 2);
+    ctx.stroke();
+
+    // 车把把套
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(handleX - 2, handleY + 1);
+    ctx.lineTo(handleX - 11, handleY + 4);
+    ctx.stroke();
+
+    // 黄铜车铃
+    const bellShake = state.bellTimer > 0 ? Math.sin(state.time * 55) * 2.5 : 0;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(headTubeTopX + 2, handleY - 5 + bellShake, 5.5, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(headTubeTopX - 3.5, handleY - 5 + bellShake, 11, 2.5);
+
+    // 铃声波纹圈
+    state.rings.forEach((ring) => {
+      ctx.strokeStyle = `rgba(254, 240, 138, ${ring.alpha})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(headTubeTopX + 2, handleY - 6, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 编织车筐 + 探头的小蓝鱼
+    const basketX = headTubeTopX + 12;
+    const basketY = headTubeTopY - 8;
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(frontX, wheelY);
+    ctx.lineTo(basketX + 14, basketY + 24);
+    ctx.stroke();
+
+    // 小蓝鱼（按铃时会开心跳起）
+    const fishJump = state.bellTimer > 0 ? Math.abs(Math.sin(state.bellTimer * Math.PI * 4)) * 16 : Math.sin(state.time * 4) * 2;
+    ctx.save();
+    ctx.translate(basketX + 13, basketY - 2 - fishJump);
+    ctx.rotate(-0.35);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(-15, -5);
+    ctx.lineTo(-15, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(5, -1.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 车筐主体
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.moveTo(basketX, basketY);
+    ctx.lineTo(basketX + 26, basketY);
+    ctx.lineTo(basketX + 22, basketY + 24);
+    ctx.lineTo(basketX + 3, basketY + 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // 复古车头灯（夜晚亮起光束）
+    const lampX = headTubeBotX + 8;
+    const lampY = headTubeBotY - 2;
+    if (isNight) {
+      const beamGrad = ctx.createLinearGradient(lampX, lampY, lampX + 260, lampY + 45);
+      beamGrad.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+      beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(lampX, lampY - 5);
+      ctx.lineTo(lampX + 260, lampY - 35);
+      ctx.lineTo(lampX + 260, lampY + 65);
+      ctx.lineTo(lampX, lampY + 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(lampX - 6, lampY - 5, 10, 10);
+    ctx.fillStyle = isNight ? '#fef08a' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(lampX + 4, lampY, 5, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+
+    // 6. 鹈鹕身体、尾羽、颈部与头部
+    ctx.save();
+    ctx.translate(0, bodyBob);
+
+    // 尾羽
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(-64, -124);
+    ctx.lineTo(-92, -134);
+    ctx.lineTo(-84, -121);
+    ctx.lineTo(-94, -114);
+    ctx.lineTo(-66, -112);
+    ctx.closePath();
+    ctx.fill();
+
+    // 丰满躯干
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(-28, -130, 38, 25, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 腹部柔和阴影
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.ellipse(-26, -123, 31, 16, -0.18, 0.1, Math.PI - 0.1);
+    ctx.fill();
+
+    // 优雅弯曲的脖子与头部
+    const neckX = 8;
+    const neckY = -172;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 21;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, -142);
+    ctx.quadraticCurveTo(4, -158, neckX, neckY);
+    ctx.stroke();
+
+    // 迎风飘动的红围巾
+    const scarfWave = Math.sin(state.time * 11) * 7;
+    const scarfWave2 = Math.cos(state.time * 9) * 9;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.moveTo(-2, -152);
+    ctx.quadraticCurveTo(-32, -158 + scarfWave, -64, -148 + scarfWave2);
+    ctx.stroke();
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(-2, -150);
+    ctx.quadraticCurveTo(-28, -144 - scarfWave * 0.7, -56, -136 - scarfWave2 * 0.8);
+    ctx.stroke();
+    // 围巾项圈
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(1, -153, 12.5, 5.5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头部
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(neckX + 4, neckY - 4, 15.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 复古条纹骑行小帽
+    ctx.save();
+    ctx.translate(neckX + 3, neckY - 15);
+    ctx.rotate(-0.14);
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, Math.PI, 0);
+    ctx.fill();
+    // 帽子中线白条
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-3, -14, 6, 14);
+    // 帽檐
+    ctx.fillStyle = '#0369a1';
+    ctx.beginPath();
+    ctx.ellipse(13, 0, 11, 3.2, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 标志性大长喙与橙黄色喉囊
+    const beakOpen = state.bellTimer > 0 ? Math.abs(Math.sin(state.bellTimer * Math.PI * 5)) * 0.14 : 0;
+    ctx.save();
+    ctx.translate(neckX + 16, neckY - 4);
+
+    // 下喙与鼓起的橙色喉囊
+    ctx.save();
+    ctx.rotate(beakOpen);
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(-2, 2);
+    ctx.quadraticCurveTo(28, 28, 66, 6);
+    ctx.lineTo(68, 2);
+    ctx.lineTo(-2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+
+    // 上喙（金黄色带勾尖）
+    ctx.save();
+    ctx.rotate(-beakOpen * 0.7);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(-3, -6);
+    ctx.lineTo(68, -1);
+    ctx.quadraticCurveTo(73, 2, 69, 6);
+    ctx.lineTo(-2, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // 鼻孔点
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.arc(8, -2.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+
+    // 眼睛（带自然眨眼）
+    const eyeX = neckX + 8;
+    const eyeY = neckY - 6;
+    if (state.isBlinking) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(eyeX - 3.5, eyeY);
+      ctx.lineTo(eyeX + 3.5, eyeY);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(eyeX + 1.1, eyeY - 1.1, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore(); // 结束身体律动变换
+
+    // 7. 近侧（右）腿与曲柄（位于车架外侧，符合透视遮挡关系）
+    drawLegAndFoot(hipX, hipY, rightPedalX, rightPedalY, true);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(bbX, bbY);
+    ctx.lineTo(rightPedalX, rightPedalY);
+    ctx.stroke();
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(bbX, bbY, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 8. 翅膀前伸扶住车把
+    const wingShoulderX = -16;
+    const wingShoulderY = -134 + bodyBob;
+    const wingGripX = handleX - 6;
+    const wingGripY = handleY + 2;
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(wingShoulderX - 10, wingShoulderY - 6);
+    ctx.quadraticCurveTo(8, wingShoulderY + 18, wingGripX, wingGripY);
+    ctx.quadraticCurveTo(10, wingShoulderY - 4, wingShoulderX + 6, wingShoulderY - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 音符粒子
+    state.notes.forEach((n) => {
+      ctx.fillStyle = `rgba(254, 240, 138, ${n.alpha})`;
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(n.char, n.x, n.y);
+    });
+
+    ctx.restore();
+  }
+
+  function update(dt) {
+    if (!state.running) return;
+
+    state.time += dt;
+    if (state.bellTimer > 0) state.bellTimer = Math.max(0, state.bellTimer - dt);
+    if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+
+    // 随机眨眼状态机
+    state.blinkTimer -= dt;
+    if (state.blinkTimer <= 0) {
+      if (state.isBlinking) {
+        state.isBlinking = false;
+        state.blinkTimer = 2.4 + Math.random() * 2.8;
+      } else {
+        state.isBlinking = true;
+        state.blinkTimer = 0.13;
+      }
+    }
+
+    const boostMult = state.boostTimer > 0 ? 1.85 : 1.0;
+    const effectiveSpeed = state.baseSpeed * boostMult;
+    const pxPerSec = 210 * effectiveSpeed;
+
+    state.distance += pxPerSec * dt;
+    state.pedalAngle += (pxPerSec / 46) * 0.72 * dt;
+
+    // 云与海鸥移动
+    clouds.forEach((c) => {
+      c.x -= (c.speed + pxPerSec * 0.04) * dt;
+      if (c.x < -140) c.x = width + 140;
+    });
+
+    gulls.forEach((g) => {
+      g.x -= (g.speed + pxPerSec * 0.08) * dt;
+      if (g.x < -40) g.x = width + 60;
+    });
+
+    // 车铃波纹与音符
+    state.rings.forEach((r) => {
+      r.r += 75 * dt;
+      r.alpha -= 1.15 * dt;
+    });
+    state.rings = state.rings.filter((r) => r.alpha > 0);
+
+    state.notes.forEach((n) => {
+      n.x += n.vx * dt;
+      n.y += n.vy * dt;
+      n.alpha -= 0.95 * dt;
+    });
+    state.notes = state.notes.filter((n) => n.alpha > 0);
+
+    // 车轮扬尘粒子
+    if (Math.random() < 0.45 * effectiveSpeed) {
+      state.dust.push({
+        x: width * 0.46 - 72,
+        y: height * 0.78 - 3,
+        vx: -pxPerSec * 0.45 - Math.random() * 40,
+        vy: -12 - Math.random() * 22,
+        r: 2.5 + Math.random() * 3.5,
+        alpha: 0.45
+      });
+    }
+    state.dust.forEach((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += 6 * dt;
+      p.alpha -= 0.85 * dt;
+    });
+    state.dust = state.dust.filter((p) => p.alpha > 0);
+
+    // 冲刺风线
+    if (state.boostTimer > 0 && Math.random() < 0.65) {
+      state.windLines.push({
+        x: width + 40,
+        y: height * 0.35 + Math.random() * height * 0.4,
+        len: 50 + Math.random() * 80,
+        speed: pxPerSec * 2.2,
+        alpha: 0.55
+      });
+    }
+    state.windLines.forEach((wLine) => {
+      wLine.x -= wLine.speed * dt;
+      wLine.alpha -= 0.7 * dt;
+    });
+    state.windLines = state.windLines.filter((wLine) => wLine.x + wLine.len > 0 && wLine.alpha > 0);
+  }
+
+  function render() {
+    const theme = THEMES[state.themeIdx];
+    const horizonY = height * 0.54;
+    const grassTopY = height * 0.68;
+    const roadTopY = height * 0.72;
+    const roadBotY = height * 0.88;
+    const riderRoadY = height * 0.79;
+
+    // 1. 天空渐变
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, theme.skyTop);
+    skyGrad.addColorStop(0.58, theme.skyMid);
+    skyGrad.addColorStop(1, theme.skyBottom);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY + 2);
+
+    // 夜晚星星
+    if (theme.isNight) {
+      stars.forEach((s) => {
+        const alpha = 0.4 + 0.55 * Math.abs(Math.sin(state.time * 2.5 + s.twinkle));
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.rx * width, s.ry * height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // 太阳 / 月亮
+    const sunX = width * 0.78;
+    const sunY = height * theme.sunYRatio;
+    const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 120);
+    glow.addColorStop(0, theme.sunGlow);
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 120, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.sunColor;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 云朵与海鸥
+    clouds.forEach((c) => drawCloud(c.x, c.y, c.scale, theme.cloudAlpha));
+    if (!theme.isNight) {
+      gulls.forEach((g) => drawGull(g, state.time));
+    }
+
+    // 2. 海洋与波光
+    const seaGrad = ctx.createLinearGradient(0, horizonY, 0, grassTopY);
+    seaGrad.addColorStop(0, theme.seaTop);
+    seaGrad.addColorStop(1, theme.seaBottom);
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, horizonY, width, grassTopY - horizonY + 2);
+
+    // 远方帆船（慢速视差）
+    const boatSpan = Math.max(width + 200, 1200);
+    const boatX1 = boatSpan - ((state.distance * 0.06 + 220) % boatSpan) - 100;
+    const boatX2 = boatSpan - ((state.distance * 0.04 + 780) % boatSpan) - 100;
+    drawSailboat(boatX1, horizonY + (grassTopY - horizonY) * 0.42, 0.85);
+    drawSailboat(boatX2, horizonY + (grassTopY - horizonY) * 0.68, 1.05);
+
+    // 海面波纹
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 2;
+    const waveOffset = (state.distance * 0.18) % 140;
+    for (let row = 0; row < 3; row++) {
+      const wy = horizonY + 14 + row * ((grassTopY - horizonY) / 3.4);
+      for (let wx = -waveOffset; wx < width + 140; wx += 140) {
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 42, wy);
+        ctx.stroke();
+      }
+    }
+
+    // 3. 海岸起伏草坡与棕榈树
+    ctx.fillStyle = theme.hillFar;
+    ctx.beginPath();
+    ctx.moveTo(0, grassTopY + 15);
+    for (let x = 0; x <= width + 80; x += 80) {
+      const hillH = Math.sin((x + state.distance * 0.22) * 0.0045) * 18 + 16;
+      ctx.lineTo(x, grassTopY - hillH);
+    }
+    ctx.lineTo(width, roadTopY);
+    ctx.lineTo(0, roadTopY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = theme.grass;
+    ctx.fillRect(0, grassTopY, width, height - grassTopY);
+
+    // 视差棕榈树
+    const treeSpacing = 360;
+    const treeShift = (state.distance * 0.55) % treeSpacing;
+    for (let tx = -treeShift - 60; tx < width + treeSpacing; tx += treeSpacing) {
+      drawPalmTree(tx, roadTopY + 4, 0.85);
+    }
+
+    // 4. 海岸柏油公路
+    const roadGrad = ctx.createLinearGradient(0, roadTopY, 0, roadBotY);
+    roadGrad.addColorStop(0, theme.roadTop);
+    roadGrad.addColorStop(1, theme.roadBottom);
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, roadTopY, width, roadBotY - roadTopY);
+
+    // 路缘白线
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.fillRect(0, roadTopY, width, 3.5);
+    ctx.fillRect(0, roadBotY - 4, width, 4);
+
+    // 道路中心虚线（与车轮等速滚动）
+    const dashPeriod = 90;
+    const dashShift = state.distance % dashPeriod;
+    ctx.fillStyle = '#fde047';
+    const midRoadY = (roadTopY + roadBotY) * 0.5;
+    for (let dx = -dashShift - dashPeriod; dx < width + dashPeriod; dx += dashPeriod) {
+      ctx.fillRect(dx, midRoadY - 2.5, 48, 5);
+    }
+
+    // 5. 扬尘与冲刺风线
+    state.dust.forEach((p) => {
+      ctx.fillStyle = `rgba(226, 232, 240, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    state.windLines.forEach((wLine) => {
+      ctx.strokeStyle = `rgba(255, 255, 255, ${wLine.alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wLine.x, wLine.y);
+      ctx.lineTo(wLine.x + wLine.len, wLine.y);
+      ctx.stroke();
+    });
+
+    // 6. 鹈鹕与自行车主角
+    const riderX = Math.min(width * 0.46, Math.max(160, width * 0.44));
+    drawPelicanAndBike(riderX, riderRoadY, theme.isNight);
+  }
+
+  let lastTs = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    lastTs = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // 交互事件绑定
+  btnToggle.addEventListener('click', () => {
+    state.running = !state.running;
+    btnToggle.textContent = state.running ? '⏸ 暂停' : '▶ 继续';
+  });
+
+  btnBell.addEventListener('click', triggerBell);
+  btnBoost.addEventListener('click', triggerBoost);
+
+  btnTheme.addEventListener('click', () => {
+    state.themeIdx = (state.themeIdx + 1) % THEMES.length;
+    const current = THEMES[state.themeIdx];
+    btnTheme.textContent = `${current.icon} ${current.name}`;
+  });
+
+  speedSlider.addEventListener('input', (e) => {
+    state.baseSpeed = parseFloat(e.target.value) || 1.0;
+  });
+
+  canvas.addEventListener('click', triggerBell);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      state.running = !state.running;
+      btnToggle.textContent = state.running ? '⏸ 暂停' : '▶ 继续';
+    } else if (e.key === 'b' || e.key === 'B') {
+      triggerBell();
+    } else if (e.key === 'ArrowRight') {
+      triggerBoost();
+    }
+  });
+})();
+</script>
+</body>
+</html>
