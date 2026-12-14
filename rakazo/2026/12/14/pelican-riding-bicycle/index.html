@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>鹈鹕骑自行车 · 2D 互动动画</title>
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.56);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      color: var(--text-main);
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+    .title-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 12px 18px;
+      pointer-events: auto;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+    }
+    .title-card h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .title-card p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .stats-pill {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      pointer-events: auto;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+    }
+    .stats-pill span strong {
+      color: var(--accent-hover);
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-bottom {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+      max-width: calc(100vw - 24px);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .btn.primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #fff;
+    }
+    .btn.primary:hover {
+      filter: brightness(1.08);
+    }
+    .btn.active {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    input[type="range"] {
+      width: 96px;
+      accent-color: #f59e0b;
+      cursor: pointer;
+    }
+    @media (max-width: 640px) {
+      .title-card p { display: none; }
+      .title-card h1 { font-size: 15px; }
+      .stats-pill { padding: 6px 12px; font-size: 12px; gap: 10px; }
+      .hud-bottom { padding: 8px 10px; gap: 6px; bottom: 12px; }
+      .btn { padding: 7px 10px; font-size: 12px; }
+      input[type="range"] { width: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud-top">
+    <div class="title-card">
+      <h1>🦩 鹈鹕海滨骑行记</h1>
+      <p>点击画布加速冲刺 · 按空格或车铃键鸣铃互动</p>
+    </div>
+    <div class="stats-pill">
+      <span>时速 <strong id="speedReadout">22</strong> km/h</span>
+      <span>里程 <strong id="distReadout">0.00</strong> km</span>
+    </div>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <div class="hud-bottom">
+    <div class="slider-group">
+      <span>踏频</span>
+      <input id="speedSlider" type="range" min="0.4" max="2.6" step="0.05" value="1.15" />
+    </div>
+    <button class="btn primary" id="boostBtn" title="按住或点击加速">⚡ 冲刺一下</button>
+    <button class="btn" id="bellBtn" title="按空格键也可鸣铃">🔔 叮铃铃</button>
+    <button class="btn active" id="themeDayBtn">☀️ 晴空</button>
+    <button class="btn" id="themeSunsetBtn">🌅 日落</button>
+    <button class="btn" id="themeNightBtn">🌙 星夜</button>
+    <button class="btn" id="pauseBtn">⏸️ 暂停</button>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+
+      const speedSlider = document.getElementById('speedSlider');
+      const speedReadout = document.getElementById('speedReadout');
+      const distReadout = document.getElementById('distReadout');
+      const boostBtn = document.getElementById('boostBtn');
+      const bellBtn = document.getElementById('bellBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const themeButtons = {
+        day: document.getElementById('themeDayBtn'),
+        sunset: document.getElementById('themeSunsetBtn'),
+        night: document.getElementById('themeNightBtn')
+      };
+
+      const THEMES = {
+        day: {
+          skyTop: '#38bdf8',
+          skyMid: '#bae6fd',
+          skyBottom: '#fef9c3',
+          sunColor: '#fde047',
+          sunGlow: 'rgba(253, 224, 71, 0.35)',
+          cloudColor: 'rgba(255, 255, 255, 0.92)',
+          cloudShadow: 'rgba(186, 230, 253, 0.65)',
+          seaTop: '#0284c7',
+          seaBottom: '#0ea5e9',
+          waveColor: 'rgba(255, 255, 255, 0.45)',
+          hillFar: '#67e8f9',
+          hillNear: '#34d399',
+          foliage: '#10b981',
+          foliageDark: '#059669',
+          roadTop: '#475569',
+          roadBottom: '#334155',
+          curb: '#cbd5e1',
+          lane: '#f8fafc',
+          rail: '#d97706',
+          lampGlow: 0,
+          stars: 0
+        },
+        sunset: {
+          skyTop: '#311042',
+          skyMid: '#be185d',
+          skyBottom: '#fdba74',
+          sunColor: '#fb7185',
+          sunGlow: 'rgba(251, 146, 60, 0.45)',
+          cloudColor: 'rgba(254, 215, 170, 0.85)',
+          cloudShadow: 'rgba(244, 114, 182, 0.45)',
+          seaTop: '#701a75',
+          seaBottom: '#ea580c',
+          waveColor: 'rgba(254, 240, 138, 0.48)',
+          hillFar: '#86198f',
+          hillNear: '#4c1d95',
+          foliage: '#581c87',
+          foliageDark: '#3b0764',
+          roadTop: '#3f3f46',
+          roadBottom: '#27272a',
+          curb: '#fdba74',
+          lane: '#fed7aa',
+          rail: '#9a3412',
+          lampGlow: 0.45,
+          stars: 0.25
+        },
+        night: {
+          skyTop: '#020617',
+          skyMid: '#0f172a',
+          skyBottom: '#1e3a8a',
+          sunColor: '#fef08a',
+          sunGlow: 'rgba(254, 240, 138, 0.28)',
+          cloudColor: 'rgba(51, 65, 85, 0.65)',
+          cloudShadow: 'rgba(15, 23, 42, 0.6)',
+          seaTop: '#090d16',
+          seaBottom: '#172554',
+          waveColor: 'rgba(147, 197, 253, 0.35)',
+          hillFar: '#1e293b',
+          hillNear: '#0f172a',
+          foliage: '#064e3b',
+          foliageDark: '#022c22',
+          roadTop: '#1e293b',
+          roadBottom: '#0f172a',
+          curb: '#64748b',
+          lane: '#94a3b8',
+          rail: '#78350f',
+          lampGlow: 1.0,
+          stars: 1.0
+        }
+      };
+
+      const state = {
+        theme: 'day',
+        paused: false,
+        baseSpeed: 1.15,
+        boostTimer: 0,
+        crankAngle: 0,
+        wheelAngle: 0,
+        worldDist: 0,
+        distanceKm: 0,
+        bellTimer: 0,
+        squawkTimer: 0,
+        blinkTimer: 2.5,
+        isBlinking: false,
+        time: 0,
+        notes: [],
+        windLines: [],
+        clouds: [],
+        gulls: [],
+        stars: [],
+        pebbles: []
+      };
+
+      let W = 0, H = 0, DPR = 1;
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Populate ambient particles
+      for (let i = 0; i < 70; i++) {
+        state.stars.push({
+          x: Math.random(),
+          y: Math.random() * 0.52,
+          r: 0.7 + Math.random() * 1.6,
+          twinkle: Math.random() * Math.PI * 2
+        });
+      }
+      for (let i = 0; i < 7; i++) {
+        state.clouds.push({
+          x: Math.random() * 1600,
+          y: 45 + Math.random() * 150,
+          scale: 0.65 + Math.random() * 0.75,
+          speed: 12 + Math.random() * 16
+        });
+      }
+      for (let i = 0; i < 5; i++) {
+        state.gulls.push({
+          x: Math.random() * 1400,
+          y: 80 + Math.random() * 140,
+          phase: Math.random() * Math.PI * 2,
+          speed: 35 + Math.random() * 25,
+          scale: 0.6 + Math.random() * 0.45
+        });
+      }
+      for (let i = 0; i < 36; i++) {
+        state.pebbles.push({
+          x: Math.random() * 1800,
+          yOff: 8 + Math.random() * 58,
+          r: 1.2 + Math.random() * 2.4,
+          shade: Math.random() > 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.28)'
+        });
+      }
+
+      // Synthesized bell + cheerful pelican chirp via Web Audio API
+      let audioCtx = null;
+      function playBellSound() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          [0, 0.14].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const overtone = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            overtone.type = 'triangle';
+            const baseFreq = idx === 0 ? 1865 : 2217;
+            osc.frequency.setValueAtTime(baseFreq, now + offset);
+            overtone.frequency.setValueAtTime(baseFreq * 2.02, now + offset);
+
+            gain.gain.setValueAtTime(0.0001, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + offset + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.48);
+
+            osc.connect(gain);
+            overtone.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now + offset);
+            overtone.start(now + offset);
+            osc.stop(now + offset + 0.5);
+            overtone.stop(now + offset + 0.5);
+          });
+        } catch (_) {}
+      }
+
+      function triggerBell() {
+        state.bellTimer = 0.9;
+        state.squawkTimer = 0.75;
+        playBellSound();
+        const icons = ['♪', '♫', '✨', '🐟'];
+        for (let i = 0; i < 4; i++) {
+          state.notes.push({
+            x: 72 + (Math.random() - 0.5) * 26,
+            y: -158 - Math.random() * 20,
+            vx: 22 + Math.random() * 35,
+            vy: -42 - Math.random() * 30,
+            alpha: 1,
+            char: icons[i % icons.length]
+          });
+        }
+      }
+
+      function triggerBoost() {
+        state.boostTimer = 1.6;
+        for (let i = 0; i < 14; i++) {
+          state.windLines.push({
+            x: W * 0.65 + Math.random() * W * 0.45,
+            y: H * 0.25 + Math.random() * H * 0.55,
+            len: 45 + Math.random() * 90,
+            speed: 650 + Math.random() * 450,
+            alpha: 0.45 + Math.random() * 0.45
+          });
+        }
+      }
+
+      speedSlider.addEventListener('input', (e) => {
+        state.baseSpeed = parseFloat(e.target.value);
+      });
+      boostBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerBoost();
+      });
+      bellBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerBell();
+      });
+      pauseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.paused = !state.paused;
+        pauseBtn.textContent = state.paused ? '▶️ 继续' : '⏸️ 暂停';
+      });
+
+      Object.entries(themeButtons).forEach(([key, btn]) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.theme = key;
+          Object.values(themeButtons).forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      canvas.addEventListener('click', () => {
+        triggerBoost();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerBell();
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          triggerBoost();
+        } else if (e.code === 'KeyP') {
+          state.paused = !state.paused;
+          pauseBtn.textContent = state.paused ? '▶️ 继续' : '⏸️ 暂停';
+        }
+      });
+
+      // 2-bone Inverse Kinematics solver
+      function solveIK(hx, hy, fx, fy, L1, L2) {
+        const dx = fx - hx;
+        const dy = fy - hy;
+        const rawDist = Math.hypot(dx, dy);
+        const minD = Math.abs(L1 - L2) + 0.5;
+        const maxD = L1 + L2 - 0.5;
+        const d = Math.min(Math.max(rawDist, minD), maxD);
+        const cosA = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d);
+        const angleA = Math.acos(Math.min(Math.max(cosA, -1), 1));
+        const baseAngle = Math.atan2(dy, dx);
+        // Bend knee forward/upward toward the front wheel
+        const kneeAngle = baseAngle - angleA;
+        return {
+          x: hx + Math.cos(kneeAngle) * L1,
+          y: hy + Math.sin(kneeAngle) * L1
+        };
+      }
+
+      function drawRoundedLine(x1, y1, x2, y2, width, color) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+
+      function drawCloud(x, y, scale, color, shadowColor) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = shadowColor;
+        ctx.beginPath();
+        ctx.arc(0, 8, 28, 0, Math.PI * 2);
+        ctx.arc(28, 5, 34, 0, Math.PI * 2);
+        ctx.arc(62, 9, 25, 0, Math.PI * 2);
+        ctx.arc(-26, 11, 21, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.arc(28, -4, 34, 0, Math.PI * 2);
+        ctx.arc(62, 2, 25, 0, Math.PI * 2);
+        ctx.arc(-26, 4, 21, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawWheel(cx, cy, radius, angle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Tire outer & inner
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.lineWidth = 8.5;
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+
+        // Cream sidewall
+        ctx.beginPath();
+        ctx.arc(0, 0, radius - 4.5, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#fef3c7';
+        ctx.stroke();
+
+        // Metallic rim
+        ctx.beginPath();
+        ctx.arc(0, 0, radius - 7, 0, Math.PI * 2);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.stroke();
+
+        // Rotating spokes
+        const spokeCount = 12;
+        ctx.lineWidth = 1.35;
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+        for (let i = 0; i < spokeCount; i++) {
+          const a = angle + (i * Math.PI * 2) / spokeCount;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
+          ctx.lineTo(Math.cos(a) * (radius - 7.5), Math.sin(a) * (radius - 7.5));
+          ctx.stroke();
+        }
+
+        // Tire valve / reflector spinning cue
+        const refA = angle + 0.4;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(Math.cos(refA) * (radius - 13), Math.sin(refA) * (radius - 13), 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hub
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawPelicanLeg(hip, pedal, isNear) {
+        const L1 = 44;
+        const L2 = 46;
+        const knee = solveIK(hip.x, hip.y, pedal.x, pedal.y, L1, L2);
+
+        const legColor = isNear ? '#fb923c' : '#c2410c';
+        const jointColor = isNear ? '#f97316' : '#9a3412';
+        const footColor = isNear ? '#f97316' : '#9a3412';
+
+        // Upper leg (feathered thigh transition)
+        drawRoundedLine(hip.x, hip.y, knee.x, knee.y, 8.5, isNear ? '#f1f5f9' : '#cbd5e1');
+        drawRoundedLine(hip.x + (knee.x - hip.x) * 0.45, hip.y + (knee.y - hip.y) * 0.45, knee.x, knee.y, 6.5, legColor);
+
+        // Lower tarsus
+        drawRoundedLine(knee.x, knee.y, pedal.x, pedal.y - 3, 5.5, legColor);
+
+        // Ankle joint
+        ctx.fillStyle = jointColor;
+        ctx.beginPath();
+        ctx.arc(knee.x, knee.y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Webbed pelican foot resting flat on pedal
+        ctx.save();
+        ctx.translate(pedal.x, pedal.y - 3);
+        ctx.fillStyle = footColor;
+        ctx.beginPath();
+        ctx.moveTo(-7, 0);
+        ctx.quadraticCurveTo(4, -5, 19, 1);
+        ctx.quadraticCurveTo(13, 5, -7, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPedal(pedal, crankOrigin, isNear) {
+        // Crank arm
+        drawRoundedLine(crankOrigin.x, crankOrigin.y, pedal.x, pedal.y, 5, isNear ? '#e2e8f0' : '#94a3b8');
+        // Pedal block
+        ctx.fillStyle = isNear ? '#1e293b' : '#334155';
+        ctx.beginPath();
+        ctx.roundRect(pedal.x - 11, pedal.y - 3, 22, 6, 3);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(pedal.x - 7, pedal.y - 1, 14, 2);
+      }
+
+      function drawPelicanAndBike(centerX, groundY, scale) {
+        ctx.save();
+        ctx.translate(centerX, groundY);
+        ctx.scale(scale, scale);
+
+        const wheelR = 46;
+        const rearHub = { x: -78, y: -wheelR };
+        const frontHub = { x: 82, y: -wheelR };
+        const bb = { x: -12, y: -44 }; // Bottom bracket
+        const seatCluster = { x: -34, y: -102 };
+        const headTop = { x: 54, y: -116 };
+        const headBottom = { x: 62, y: -92 };
+
+        const crankLen = 21;
+        const nearPedal = {
+          x: bb.x + Math.cos(state.crankAngle) * crankLen,
+          y: bb.y + Math.sin(state.crankAngle) * crankLen
+        };
+        const farPedal = {
+          x: bb.x + Math.cos(state.crankAngle + Math.PI) * crankLen,
+          y: bb.y + Math.sin(state.crankAngle + Math.PI) * crankLen
+        };
+
+        // Subtle body bobbing with pedaling cadence & boost lean
+        const boostFactor = Math.min(state.boostTimer / 1.6, 1);
+        const bodyBob = Math.sin(state.crankAngle * 2) * 3.2;
+        const forwardLean = 0.04 + boostFactor * 0.09;
+
+        // Ground contact shadow
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(2, 2, 134, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 1. Far Pedal & Far Leg
+        drawPedal(farPedal, bb, false);
+        const farHip = { x: -30, y: -116 + bodyBob * 0.7 };
+        drawPelicanLeg(farHip, farPedal, false);
+
+        // 2. Wheels
+        drawWheel(rearHub.x, rearHub.y, wheelR, state.wheelAngle);
+        drawWheel(frontHub.x, frontHub.y, wheelR, state.wheelAngle);
+
+        // Fenders
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(rearHub.x, rearHub.y, wheelR + 6, Math.PI * 1.12, Math.PI * 1.82);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(frontHub.x, frontHub.y, wheelR + 6, Math.PI * 1.15, Math.PI * 1.78);
+        ctx.stroke();
+
+        // 3. Chain & Sprockets
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = -state.crankAngle * 14;
+        ctx.beginPath();
+        ctx.moveTo(bb.x, bb.y - 12);
+        ctx.lineTo(rearHub.x, rearHub.y - 6);
+        ctx.moveTo(bb.x, bb.y + 12);
+        ctx.lineTo(rearHub.x, rearHub.y + 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 4. Bicycle Frame (Teal & Gold Cruiser)
+        const frameColor = '#14b8a6';
+        const frameDark = '#0f766e';
+        drawRoundedLine(rearHub.x, rearHub.y, bb.x, bb.y, 5, frameDark);
+        drawRoundedLine(rearHub.x, rearHub.y, seatCluster.x, seatCluster.y, 4.5, frameColor);
+        drawRoundedLine(bb.x, bb.y, seatCluster.x, seatCluster.y, 6, frameColor);
+        drawRoundedLine(bb.x, bb.y, headBottom.x, headBottom.y, 6.5, frameColor);
+        drawRoundedLine(seatCluster.x, seatCluster.y + 4, headTop.x + 2, headTop.y + 10, 5.5, frameColor);
+        drawRoundedLine(headTop.x, headTop.y, headBottom.x, headBottom.y, 6.5, frameDark);
+        drawRoundedLine(headBottom.x, headBottom.y, frontHub.x, frontHub.y, 5, frameColor);
+
+        // Chainring
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(bb.x, bb.y, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f766e';
+        ctx.beginPath();
+        ctx.arc(bb.x, bb.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Seatpost & Leather Saddle
+        drawRoundedLine(seatCluster.x, seatCluster.y, seatCluster.x - 4, seatCluster.y - 14, 4.5, '#cbd5e1');
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.ellipse(seatCluster.x - 5, seatCluster.y - 15, 17, 6, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Handlebar stem & swept cruiser bars
+        const barGrip = { x: 42, y: -136 };
+        drawRoundedLine(headTop.x, headTop.y, headTop.x - 3, headTop.y - 16, 4.5, '#cbd5e1');
+        drawRoundedLine(headTop.x - 3, headTop.y - 16, barGrip.x, barGrip.y, 4.5, '#cbd5e1');
+        drawRoundedLine(barGrip.x + 4, barGrip.y, barGrip.x - 8, barGrip.y + 2, 6.5, '#92400e');
+
+        // Brass Bell on Handlebar
+        const bellShake = state.bellTimer > 0 ? Math.sin(state.time * 55) * 2.5 : 0;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(headTop.x - 2, headTop.y - 20 + bellShake, 5, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(headTop.x - 7, headTop.y - 20 + bellShake, 10, 2.2);
+
+        // Front Wicker Basket with a little silver fish peeking out!
+        ctx.save();
+        ctx.translate(76, -104);
+        // Cute fish peeking from basket
+        const fishBob = Math.sin(state.time * 6) * 2;
+        ctx.save();
+        ctx.translate(4, -6 + fishBob);
+        ctx.rotate(-0.45);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(-16, -5);
+        ctx.lineTo(-16, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(5, -1.5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Wicker basket body
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.moveTo(-12, -2);
+        ctx.lineTo(14, -2);
+        ctx.lineTo(10, 18);
+        ctx.lineTo(-9, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // 5. Pelican Torso, Neck, Head & Iconic Beak
+        ctx.save();
+        ctx.translate(-26, -120 + bodyBob);
+        ctx.rotate(forwardLean);
+
+        // Tail feathers fluttering
+        const tailFlutter = Math.sin(state.time * 12) * 0.08;
+        ctx.save();
+        ctx.translate(-34, -4);
+        ctx.rotate(tailFlutter);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(-24, -14);
+        ctx.lineTo(-18, -2);
+        ctx.lineTo(-27, 4);
+        ctx.lineTo(-14, 8);
+        ctx.lineTo(-20, 15);
+        ctx.lineTo(2, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Plump white feathered body
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 38, 25, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Soft belly shading
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.ellipse(2, 8, 32, 14, -0.12, 0, Math.PI);
+        ctx.fill();
+
+        // Red & white striped scarf fluttering behind!
+        const scarfWave1 = Math.sin(state.time * 10) * 8;
+        const scarfWave2 = Math.cos(state.time * 10) * 10;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(18, -24);
+        ctx.bezierCurveTo(-12, -26 + scarfWave1, -42, -38 + scarfWave2, -74, -28 - scarfWave1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 9]);
+        ctx.beginPath();
+        ctx.moveTo(18, -24);
+        ctx.bezierCurveTo(-12, -26 + scarfWave1, -42, -38 + scarfWave2, -74, -28 - scarfWave1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // S-curved Pelican Neck & Head
+        const headOffset = { x: 28, y: -54 + Math.sin(state.crankAngle * 2 - 0.6) * 2.2 };
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(16, -12);
+        ctx.quadraticCurveTo(10, -34, headOffset.x, headOffset.y);
+        ctx.stroke();
+
+        // Scarf collar wrap
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(6, -23);
+        ctx.lineTo(27, -20);
+        ctx.stroke();
+
+        // Head circle
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(headOffset.x, headOffset.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute blue & white cycling cap
+        ctx.save();
+        ctx.translate(headOffset.x - 1, headOffset.y - 11);
+        ctx.rotate(-0.12);
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.arc(0, 2, 14.5, Math.PI, 0);
+        ctx.fill();
+        // Cap visor
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.ellipse(14, 1, 11, 3.5, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Iconic Oversized Pelican Beak & Bouncing Throat Pouch
+        const pouchBounce = Math.sin(state.crankAngle * 2 - 1.1) * 3.5;
+        const squawkOpen = state.squawkTimer > 0 ? Math.sin(state.squawkTimer * 18) * 0.16 + 0.16 : 0;
+
+        // Lower gular pouch (stretchy orange-gold pouch)
+        ctx.save();
+        ctx.translate(headOffset.x + 11, headOffset.y + 3);
+        ctx.rotate(squawkOpen);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(66, 0);
+        ctx.quadraticCurveTo(56, 26 + pouchBounce, 24, 24 + pouchBounce * 0.8);
+        ctx.quadraticCurveTo(6, 21, 0, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // Upper bill with hooked tip
+        ctx.save();
+        ctx.translate(headOffset.x + 11, headOffset.y - 4);
+        ctx.rotate(-squawkOpen * 0.6);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.quadraticCurveTo(36, -6, 68, 2);
+        ctx.quadraticCurveTo(71, 6, 66, 9);
+        ctx.lineTo(64, 6);
+        ctx.lineTo(0, 6);
+        ctx.closePath();
+        ctx.fill();
+        // Nostril & bill ridge
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(4, 1);
+        ctx.lineTo(58, 3);
+        ctx.stroke();
+        ctx.restore();
+
+        // Expressive Eye
+        const eyeX = headOffset.x + 5;
+        const eyeY = headOffset.y - 3;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(eyeX, eyeY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (state.isBlinking) {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(eyeX - 3.5, eyeY);
+          ctx.lineTo(eyeX + 3.5, eyeY);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(eyeX + 1.2, eyeY, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(eyeX + 2.2, eyeY - 1.1, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore(); // end pelican torso/head
+
+        // 6. Near Pedal & Near Leg
+        drawPedal(nearPedal, bb, true);
+        const nearHip = { x: -24, y: -114 + bodyBob * 0.7 };
+        drawPelicanLeg(nearHip, nearPedal, true);
+
+        // 7. Near Wing gripping the handlebar
+        const shoulder = { x: -12, y: -124 + bodyBob };
+        const elbow = { x: 14, y: -118 + bodyBob * 0.5 };
+        ctx.save();
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(shoulder.x - 8, shoulder.y - 6);
+        ctx.quadraticCurveTo(elbow.x, elbow.y - 12, barGrip.x, barGrip.y - 2);
+        ctx.quadraticCurveTo(elbow.x - 2, elbow.y + 14, shoulder.x - 14, shoulder.y + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Wingtip feathers gripping bar
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(barGrip.x, barGrip.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Musical notes / sparkles when bell rings
+        state.notes.forEach((n) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, n.alpha);
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(n.char, n.x, n.y);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function render() {
+        const theme = THEMES[state.theme];
+        const horizonY = H * 0.58;
+        const groundY = H * 0.82;
+
+        // 1. Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(0.62, theme.skyMid);
+        skyGrad.addColorStop(1, theme.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, horizonY + 4);
+
+        // Stars (sunset / night)
+        if (theme.stars > 0) {
+          state.stars.forEach((s) => {
+            const alpha = theme.stars * (0.45 + 0.55 * Math.sin(state.time * 2.5 + s.twinkle));
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // Sun / Moon
+        const sunX = W * 0.78;
+        const sunY = state.theme === 'sunset' ? horizonY - 26 : H * 0.2;
+        const sunR = state.theme === 'sunset' ? 54 : 40;
+        const glowGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 2.8);
+        glowGrad.addColorStop(0, theme.sunGlow);
+        glowGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = theme.sunColor;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Clouds
+        state.clouds.forEach((c) => {
+          drawCloud(c.x, c.y, c.scale, theme.cloudColor, theme.cloudShadow);
+        });
+
+        // 3. Distant Gliding Seagulls
+        ctx.strokeStyle = state.theme === 'night' ? '#94a3b8' : '#334155';
+        ctx.lineWidth = 2;
+        state.gulls.forEach((g) => {
+          const flap = Math.sin(state.time * 6 + g.phase) * 6 * g.scale;
+          const span = 12 * g.scale;
+          ctx.beginPath();
+          ctx.moveTo(g.x - span, g.y - flap);
+          ctx.quadraticCurveTo(g.x - span * 0.4, g.y - 6 * g.scale, g.x, g.y);
+          ctx.quadraticCurveTo(g.x + span * 0.4, g.y - 6 * g.scale, g.x + span, g.y - flap);
+          ctx.stroke();
+        });
+
+        // 4. Ocean & Horizon
+        const seaGrad = ctx.createLinearGradient(0, horizonY, 0, groundY - 42);
+        seaGrad.addColorStop(0, theme.seaTop);
+        seaGrad.addColorStop(1, theme.seaBottom);
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, horizonY, W, groundY - horizonY - 35);
+
+        // Sun reflection shimmer on water
+        ctx.fillStyle = theme.sunGlow;
+        for (let i = 0; i < 6; i++) {
+          const wy = horizonY + 8 + i * 11;
+          const wWidth = 70 - i * 8 + Math.sin(state.time * 4 + i) * 12;
+          ctx.fillRect(sunX - wWidth / 2, wy, wWidth, 3);
+        }
+
+        // Distant Lighthouse on peninsula
+        const lhX = ((W * 0.22 - state.worldDist * 0.04) % (W + 300) + (W + 300)) % (W + 300) - 100;
+        ctx.fillStyle = theme.hillFar;
+        ctx.beginPath();
+        ctx.ellipse(lhX, horizonY + 4, 85, 16, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(lhX - 6, horizonY - 32, 12, 28);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(lhX - 6, horizonY - 24, 12, 7);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(lhX, horizonY - 35, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rolling Ocean Waves
+        ctx.strokeStyle = theme.waveColor;
+        ctx.lineWidth = 2;
+        for (let row = 0; row < 4; row++) {
+          const wy = horizonY + 14 + row * 16;
+          const shift = (state.worldDist * (0.12 + row * 0.05)) % 90;
+          ctx.beginPath();
+          for (let x = -90; x < W + 90; x += 90) {
+            const px = x - shift;
+            ctx.moveTo(px, wy);
+            ctx.quadraticCurveTo(px + 22, wy - 4, px + 45, wy);
+          }
+          ctx.stroke();
+        }
+
+        // 5. Coastal Promenade / Midground Hills & Trees
+        const hillShift = (state.worldDist * 0.24) % 480;
+        ctx.fillStyle = theme.hillNear;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY - 36);
+        for (let x = -480; x <= W + 480; x += 240) {
+          const px = x - hillShift;
+          ctx.quadraticCurveTo(px + 120, groundY - 82, px + 240, groundY - 36);
+        }
+        ctx.lineTo(W, groundY - 20);
+        ctx.lineTo(0, groundY - 20);
+        ctx.closePath();
+        ctx.fill();
+
+        // Coastal Trees & Street Lamps
+        const propSpacing = 260;
+        const propShift = state.worldDist * 0.65;
+        const firstIdx = Math.floor(propShift / propSpacing) - 1;
+        const lastIdx = firstIdx + Math.ceil(W / propSpacing) + 3;
+        for (let idx = firstIdx; idx <= lastIdx; idx++) {
+          const px = idx * propSpacing - propShift;
+          if (idx % 2 === 0) {
+            // Coastal Pine / Bush
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(px - 4, groundY - 68, 8, 32);
+            ctx.fillStyle = theme.foliageDark;
+            ctx.beginPath();
+            ctx.arc(px + 8, groundY - 72, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = theme.foliage;
+            ctx.beginPath();
+            ctx.arc(px - 6, groundY - 76, 25, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Vintage Promenade Lamppost
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(px, groundY - 36);
+            ctx.lineTo(px, groundY - 128);
+            ctx.stroke();
+            if (theme.lampGlow > 0) {
+              const lg = ctx.createRadialGradient(px, groundY - 132, 3, px, groundY - 132, 55);
+              lg.addColorStop(0, `rgba(254, 240, 138, ${0.65 * theme.lampGlow})`);
+              lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+              ctx.fillStyle = lg;
+              ctx.beginPath();
+              ctx.arc(px, groundY - 132, 55, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px, groundY - 132, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Wooden Boardwalk Railing
+        ctx.fillStyle = theme.rail;
+        ctx.fillRect(0, groundY - 56, W, 5);
+        const postShift = (state.worldDist * 0.78) % 64;
+        for (let x = -64; x < W + 64; x += 64) {
+          ctx.fillRect(x - postShift, groundY - 56, 5, 22);
+        }
+
+        // 6. Bike Path / Asphalt Road
+        ctx.fillStyle = theme.curb;
+        ctx.fillRect(0, groundY - 36, W, 8);
+
+        const roadGrad = ctx.createLinearGradient(0, groundY - 28, 0, H);
+        roadGrad.addColorStop(0, theme.roadTop);
+        roadGrad.addColorStop(1, theme.roadBottom);
+        ctx.fillStyle = roadGrad;
+        ctx.fillRect(0, groundY - 28, W, H - groundY + 28);
+
+        // Moving dashed bike lane line
+        const dashPeriod = 110;
+        const dashShift = state.worldDist % dashPeriod;
+        ctx.fillStyle = theme.lane;
+        for (let x = -dashPeriod; x < W + dashPeriod; x += dashPeriod) {
+          ctx.beginPath();
+          ctx.roundRect(x - dashShift, groundY + 18, 52, 5, 2.5);
+          ctx.fill();
+        }
+
+        // Road pebbles
+        state.pebbles.forEach((p) => {
+          ctx.fillStyle = p.shade;
+          ctx.beginPath();
+          ctx.arc(p.x, groundY - 22 + p.yOff, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 7. Pelican & Bicycle Hero
+        const charScale = Math.max(0.82, Math.min(1.28, Math.min(W / 860, H / 620)));
+        const boostOffset = Math.min(state.boostTimer / 1.6, 1) * 32;
+        const heroX = W * 0.44 + boostOffset;
+        drawPelicanAndBike(heroX, groundY, charScale);
+
+        // 8. Speed / Wind Lines
+        state.windLines.forEach((wl) => {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${wl.alpha.toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(wl.x, wl.y);
+          ctx.lineTo(wl.x + wl.len, wl.y);
+          ctx.stroke();
+        });
+      }
+
+      let lastTs = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.05);
+        lastTs = now;
+
+        if (!state.paused) {
+          state.time += dt;
+          if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+          if (state.bellTimer > 0) state.bellTimer = Math.max(0, state.bellTimer - dt);
+          if (state.squawkTimer > 0) state.squawkTimer = Math.max(0, state.squawkTimer - dt);
+
+          // Blinking logic
+          state.blinkTimer -= dt;
+          if (state.blinkTimer <= 0) {
+            if (state.isBlinking) {
+              state.isBlinking = false;
+              state.blinkTimer = 2.2 + Math.random() * 2.8;
+            } else {
+              state.isBlinking = true;
+              state.blinkTimer = 0.14;
+            }
+          }
+
+          const boostMult = state.boostTimer > 0 ? 1 + (state.boostTimer / 1.6) * 0.85 : 1;
+          const effectiveCadence = state.baseSpeed * boostMult;
+
+          // Angular velocity of pedals & wheels
+          const crankOmega = effectiveCadence * 4.4;
+          state.crankAngle = (state.crankAngle + crankOmega * dt) % (Math.PI * 2);
+
+          // Gear ratio 1.85 -> wheel angular speed & linear pixel speed
+          const wheelR = 46;
+          const wheelOmega = crankOmega * 1.85;
+          state.wheelAngle = (state.wheelAngle + wheelOmega * dt) % (Math.PI * 2);
+          const linearPxPerSec = wheelOmega * wheelR;
+
+          state.worldDist += linearPxPerSec * dt;
+          const kmh = Math.round(effectiveCadence * 19);
+          state.distanceKm += (kmh / 3600) * dt * 8; // playful scenic odometer
+
+          speedReadout.textContent = kmh;
+          distReadout.textContent = state.distanceKm.toFixed(2);
+
+          // Move clouds & gulls
+          state.clouds.forEach((c) => {
+            c.x -= (c.speed + linearPxPerSec * 0.04) * dt;
+            if (c.x < -140) c.x = W + 140;
+          });
+          state.gulls.forEach((g) => {
+            g.x -= (g.speed + linearPxPerSec * 0.08) * dt;
+            if (g.x < -60) {
+              g.x = W + 60;
+              g.y = 70 + Math.random() * 140;
+            }
+          });
+          state.pebbles.forEach((p) => {
+            p.x -= linearPxPerSec * dt;
+            if (p.x < -10) p.x = W + 10 + Math.random() * 60;
+          });
+
+          // Ambient wind streaks at high speed
+          if (effectiveCadence > 1.75 && Math.random() < 0.35) {
+            state.windLines.push({
+              x: W + 20,
+              y: H * 0.3 + Math.random() * H * 0.5,
+              len: 35 + Math.random() * 75,
+              speed: linearPxPerSec * 1.35,
+              alpha: 0.25 + Math.random() * 0.3
+            });
+          }
+          for (let i = state.windLines.length - 1; i >= 0; i--) {
+            const wl = state.windLines[i];
+            wl.x -= wl.speed * dt;
+            wl.alpha -= dt * 0.55;
+            if (wl.x + wl.len < 0 || wl.alpha <= 0) state.windLines.splice(i, 1);
+          }
+
+          for (let i = state.notes.length - 1; i >= 0; i--) {
+            const n = state.notes[i];
+            n.x += n.vx * dt;
+            n.y += n.vy * dt;
+            n.alpha -= dt * 1.15;
+            if (n.alpha <= 0) state.notes.splice(i, 1);
+          }
+        }
+
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
