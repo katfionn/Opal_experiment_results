@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100d19">
+<meta name="description" content="小骷髅骑着蜘蛛穿过月夜森林，一边走一边射出流光箭。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23252139'/%3E%3Cpath d='M21 5a11 11 0 1 0 6 16A10 10 0 0 1 21 5Z' fill='%23f1ceb1'/%3E%3C/svg%3E">
+<title>蛛骑夜行 · 月夜剧场</title>
+<style>
+  :root { color-scheme:dark; --bg:#100d19; --text:#f4e9ed; --dim:#c1b4cb; --accent:#f8cda9; --line:#373047; --panel:#1a1526; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-width:0; color:var(--text); background:radial-gradient(ellipse at 55% 0%,#221a32 0%,var(--bg) 64%) fixed; font:15px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { width:min(1152px,calc(100% - 42px)); margin:auto; padding:clamp(24px,5.5vh,58px) 0 22px; }
+  header { display:flex; justify-content:space-between; align-items:end; gap:24px; margin-bottom:20px; }
+  .eyebrow { display:flex; gap:10px; align-items:center; margin:0 0 5px; color:var(--accent); font-size:.74rem; font-weight:650; letter-spacing:.18em; }
+  .eyebrow svg { width:17px;height:17px; }
+  h1 { margin:0; font:700 clamp(2.15rem,6.8vw,4.05rem)/1.1 "Songti SC","Noto Serif CJK SC",serif; letter-spacing:.04em; }
+  .summary { margin:9px 0 0; color:var(--dim); font-size:clamp(.8rem,1.45vw,.98rem); }
+  .edition { flex:none; text-align:right; color:var(--dim); font-size:.67rem; font-weight:650; letter-spacing:.18em; line-height:1.8; padding-bottom:2px; }
+  .edition span { color:var(--accent); }
+  .theatre { margin:0; overflow:hidden; border:1px solid var(--line); border-radius:19px; background:var(--panel); box-shadow:0 25px 60px #07050c80; }
+  .view { position:relative; aspect-ratio:1160/500; overflow:hidden; background:#241931; }
+  canvas { display:block; width:100%; height:100%; position:absolute; inset:0; }
+  .scene-labels { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; position:absolute; inset:14px 14px auto; pointer-events:none; }
+  .badge { display:inline-flex; align-items:center; gap:8px; color:#f1e5f1; background:#171221db; border:1px solid #a896bd57; padding:6px 9px; border-radius:7px; font-size:.71rem; letter-spacing:.09em; white-space:nowrap; }
+  .badge b { color:var(--accent); font-size:.68rem; font-weight:650; font-variant-numeric:tabular-nums; }
+  .badge strong { font-weight:600; }
+  .dot { width:6px;height:6px;border-radius:50%;background:#98859c; }
+  [data-playing="true"] .dot { background:var(--accent); box-shadow:0 0 9px #ffc896b0; }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:11px 13px; }
+  .actions,.speed,.speeds { display:flex; align-items:center; gap:7px; }
+  .actions { flex-wrap:wrap; }
+  .speed { gap:9px; }
+  .speed > span { color:var(--dim); font-size:.76rem; white-space:nowrap; }
+  .speeds { gap:2px; background:#110e1b; border:1px solid #3b314b; border-radius:9px; padding:2px; }
+  button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:0 12px; border:1px solid #4c405e; border-radius:8px; color:var(--text); background:#2a2237; font:inherit; font-size:.82rem; font-weight:650; cursor:pointer; touch-action:manipulation; white-space:nowrap; }
+  button:hover { background:#3c304d; }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  button svg { width:16px;height:16px; flex:none; }
+  button.primary { background:var(--accent); color:#2a1927; border-color:var(--accent); margin-left:3px; }
+  button.primary:hover { background:#ffdec2; }
+  .speeds button { min-height:34px; padding:0 10px; border-color:transparent; background:none; color:#d7c8de; font-variant-numeric:tabular-nums; }
+  .speeds button:hover,.speeds button[aria-pressed="true"] { background:#3b2d4d; color:#fff2ee; }
+  footer { display:flex; justify-content:space-between; align-items:center; gap:10px 20px; flex-wrap:wrap; padding:13px 2px 0; color:#bcaec6; font-size:.76rem; }
+  .keys { display:flex; align-items:center; gap:15px; flex-wrap:wrap; }
+  kbd { display:inline-block; min-width:22px; margin-right:5px; padding:0 5px; border:1px solid #51435f; border-radius:4px; background:#221a2f; color:#f1e4e9; text-align:center; font:inherit; }
+  .no-js { padding:16px; color:var(--text); position:relative; }
+  @media(max-width:740px) { .view { aspect-ratio:1.6; } }
+  @media(max-width:520px) { main { width:calc(100% - 24px); } header { margin-bottom:13px; } .edition { display:none; } .view { aspect-ratio:1.07; } .theatre { border-radius:13px; } .scene-labels { inset:9px 9px auto; } .toolbar { padding:8px; gap:8px; } .actions { gap:5px; } button { min-height:44px; padding:0 9px; } button.primary { margin-left:0; } .speeds button { min-height:38px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17.6 3.5A9 9 0 1 0 20.5 16a8 8 0 0 1-2.9-12.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M19 6v5m-2.5-2.5h5" stroke="currentColor" stroke-linecap="round"/></svg>月夜剧场</p>
+      <h1>蛛骑夜行</h1>
+      <p class="summary">小骷髅骑着蜘蛛穿过森林，一路拉弓放箭。</p>
+    </div>
+    <div class="edition" aria-hidden="true">MOONLIT PATROL<br><span>✧</span> &nbsp; NO. 01</div>
+  </header>
+  <figure class="theatre" aria-label="蛛骑夜行 2D 动画">
+    <div class="view" id="view">
+      <canvas id="scene" role="img" aria-label="圆月下，戴围巾的小骷髅骑着一只八足蜘蛛，边走边把发光的箭射向夜空。">蛛骑夜行：小骷髅骑着蜘蛛边走边射箭。</canvas>
+      <noscript><p class="no-js">请开启 JavaScript 来播放动画。</p></noscript>
+      <div class="scene-labels">
+        <span class="badge"><b>01</b> 月光森林</span>
+        <span class="badge" id="status" data-playing="true"><span class="dot" aria-hidden="true"></span><strong id="statusText">循环播放</strong></span>
+      </div>
+    </div>
+    <figcaption class="toolbar">
+      <div class="actions" aria-label="动画控制">
+        <button type="button" id="play" aria-keyshortcuts="Space">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="playGlyph" d="M8 5h3v14H8zm5 0h3v14h-3z"/></svg><span id="playLabel">暂停</span>
+        </button>
+        <button type="button" id="restart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5M4.8 9.5a7.8 7.8 0 1 1 .3 5.5"/></svg>重新开始
+        </button>
+        <button type="button" id="shoot" class="primary" aria-keyshortcuts="F">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-4-4 4 4-4 4M5 9l2 3-2 3"/></svg>放一箭
+        </button>
+      </div>
+      <div class="speed"><span id="speed-label">速度</span><div class="speeds" role="group" aria-labelledby="speed-label">
+        <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
+      </div></div>
+    </figcaption>
+  </figure>
+  <footer><div class="keys"><span><kbd>空格</kbd>播放 / 暂停</span><span><kbd>F</kbd>放一箭</span></div><span>2D 动画 · 无声循环</span></footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const view = document.getElementById('view');
+  const play = document.getElementById('play');
+  const playLabel = document.getElementById('playLabel');
+  const playGlyph = document.getElementById('playGlyph');
+  const status = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const H = 500, PERIOD = 2.55, START = 1.22, TAU = 2 * Math.PI;
+  let W = 1160, time = START, nextShot = PERIOD, lastShot = -10, manual = null;
+  let rate = 1, playing = !motionPreference.matches, frameId = 0, lastFrame = 0;
+  let arrows = [], motes = [];
+  const minmax = (x, a, b) => Math.max(a, Math.min(x, b));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const smooth = (a, b, x) => { const k = minmax((x-a)/(b-a),0,1); return k*k*(3-2*k); };
+  const frac = n => n - Math.floor(n);
+  const rand = n => frac(Math.sin((n+1) * 12.9898) * 43758.5453);
+
+  function p(d, fill, edge, width=1) {
+    const shape = new Path2D(d);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(shape); }
+    if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke(shape); }
+  }
+  function oval(x,y,rx,ry,fill,edge,width=1,rot=0) {
+    ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot,0,TAU);
+    if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(edge){ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke();}
+  }
+  function line(x,y,a,b,color,width=1) {
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(a,b); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+  }
+  function linear(x,y,x2,y2,stops) {
+    const g=ctx.createLinearGradient(x,y,x2,y2); for(const [at,col] of stops) g.addColorStop(at,col); return g;
+  }
+  function haze(x,y,r,col) {
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,col);g.addColorStop(1,'#ffffff00');
+    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  function diamond(x,y,r,color) {
+    p(`M${x} ${y-r} Q${x+.15*r} ${y-.18*r} ${x+.69*r} ${y} Q${x+.15*r} ${y+.18*r} ${x} ${y+r} Q${x-.15*r} ${y+.18*r} ${x-.69*r} ${y} Q${x-.15*r} ${y-.18*r} ${x} ${y-r}Z`, color);
+  }
+  const stars=Array.from({length:95},(_,i)=>[rand(i*7),rand(i*7+1),rand(i*7+2),rand(i*7+3)]);
+  const craters=Array.from({length:29},(_,i)=>[rand(i*9+22),rand(i*9+23),rand(i*9+24)]);
+  function moonAndSky(t) {
+    const mx=W*(W<680?.73:.72), my=W<680?119:173, mr=W<680?68:86;
+    ctx.fillStyle=linear(0,0,0,410,[[0,'#1b1433'],[.44,'#402b54'],[.80,'#755070'],[1,'#8a626f']]);
+    ctx.fillRect(0,0,W,H);
+    haze(mx,my,mr*3.35,'#d597ab5e');
+    for (const [x,y,s,phase] of stars) {
+      const px=x*W, py=15+y*281;
+      if (Math.hypot(px-mx,py-my) < mr+8 || (W<680 && phase<.35)) continue;
+      ctx.globalAlpha=(.20+.46*s)*(.83+.17*Math.sin(t+phase*12));
+      if(s>.94) diamond(px,py,5.8,'#ffe7d4'); else oval(px,py,.65+s*.85,.65+s*.85,'#ebd5f0');
+    }
+    ctx.globalAlpha=1;
+    haze(mx,my,mr*1.53,'#ffe1bd75');
+    oval(mx,my,mr+8,mr+8,null,'#ffd7bc2d',1);
+    oval(mx,my,mr+17,mr+17,null,'#ffd7bc16',1);
+    oval(mx,my,mr,mr,linear(mx-mr,my-mr,mx+.55*mr,my+mr,[[0,'#fff0d3'],[.56,'#fbd9b9'],[1,'#d99cab']]),'#fff0d795',1.3);
+    ctx.save(); ctx.beginPath();ctx.arc(mx,my,mr-1,0,TAU);ctx.clip();
+    for (const [a,b,s] of craters) {
+      const r=5+12*s, q=mr*Math.sqrt(a)*.93, phi=b*TAU;
+      const x=mx+q*Math.cos(phi), y=my+q*Math.sin(phi);
+      oval(x,y,r,r*.53,s>.65?'#ab759017':'#fff1d528',null,1,phi);
+    }
+    ctx.restore();
+    for(let i=0;i<7;i++) {
+      const x=frac(i*.236-t*.0054)*W, y=217+i*15;
+      p(`M${x-204} ${y+8} Q${x-99} ${y-11} ${x-19} ${y+1} Q${x+30} ${y+4} ${x+113} ${y-1} Q${x+56} ${y+12} ${x-34} ${y+13} Q${x-117} ${y+10} ${x-204} ${y+8}Z`, i%2?'#d4a4c321':'#e1bbcc20');
+    }
+  }
+  function ridgeHeight(x,base,offset,amp) {
+    return base + amp*(Math.sin((x+offset)*.009)+.39*Math.sin((x+offset)*.021+.9));
+  }
+  function ridge(base,offset,amp,color) {
+    ctx.beginPath(); ctx.moveTo(-16,H);ctx.lineTo(-16,ridgeHeight(-16,base,offset,amp));
+    for(let x=0;x<W+24;x+=12) ctx.lineTo(x,ridgeHeight(x,base,offset,amp));
+    ctx.lineTo(W+24,H);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  }
+  function pine(x,y,h,w,ink) {
+    ctx.save(); ctx.translate(x,y);ctx.scale(w,h);
+    p('M-.085 0 -.064 -.24 -.50 -.16 -.30 -.36 -.40 -.34 -.20 -.58 -.29 -.55 0 -1 .14 -.74 .33 -.52 .18 -.55 .46 -.31 .30 -.35 .57 -.16 .09 -.22 .074 0Z',ink);
+    ctx.restore();
+  }
+  function trees(t,base,spacing,mult,amp,ink,lo,hi) {
+    const offset=t*mult;
+    // Sample the world in the same direction for the trees and their ridge.
+    const start=Math.floor(offset/spacing)-2;
+    for(let n=start;n<start+Math.ceil(W/spacing)+5;n++) {
+      const x=n*spacing+rand(n*4+10)*spacing*.76-offset;
+      const y=ridgeHeight(x,base,offset,amp)+5, h=lerp(lo,hi,rand(n*4+12));
+      pine(x,y,h,h*(.33+.16*rand(n*4+13)),ink);
+    }
+    ridge(base,offset,amp,ink);
+  }
+  function crooked(x,y,s,flip,ink,rim) {
+    ctx.save();ctx.translate(x,y);ctx.scale(s*flip,s);
+    p('M-33 12 Q-14 -30 -15 -63 L-22 -119 -46 -147 -65 -154 -77 -176 -63 -165 -45 -159 -54 -183 -49 -188 -40 -164 -22 -150 -25 -193 -13 -215 -10 -227 -4 -221 -12 -194 -9 -183 3 -205 21 -218 13 -200 -1 -174 0 -153 25 -175 29 -191 36 -195 34 -174 60 -196 70 -197 61 -185 30 -161 5 -128 10 -101 11 -62 Q14 -19 39 12Z',ink);
+    p('M-22 8 Q-8 -38 -8 -69 Q-14 -105 -13 -139 M-6 -152 Q-9 -174 -5 -189 M16 -136 Q27 -154 41 -164',null,rim,2.1);
+    ctx.restore();
+  }
+  function scenery(t) {
+    moonAndSky(t);
+    ridge(328,t*9,28,linear(0,277,0,405,[[0,'#776084'],[1,'#a0788d']]));
+    ridge(350,t*13,21,linear(0,306,0,411,[[0,'#625078'],[1,'#92667b']]));
+    trees(t,365,24,19,12,'#493653',54,118);
+    trees(t,392,45,30,10,'#332740',52,144);
+    ctx.save();ctx.globalAlpha=.55;
+    crooked(39+Math.sin(t*.15)*16,395,1.43,1,'#201a32','#61506d');
+    crooked(W-24+Math.sin(t*.15+2)*17,407,1.54,-1,'#21192d','#66516c');
+    ctx.restore();
+    // A soft ribbon of mist between the forest and the trail.
+    const fog=linear(0,341,0,421,[[0,'#ba8fa800'],[.54,'#c699b33a'],[1,'#ba8fa800']]);
+    ctx.fillStyle=fog;ctx.fillRect(0,341,W,80);
+    ridge(423,t*55,3.2,linear(0,412,0,478,[[0,'#574052'],[.23,'#392b43'],[1,'#201829']]));
+    ridge(454,t*57,3.9,'#342639');
+    ridge(472,t*61,4,'#221829');
+    for(let i=0;i<54;i++) {
+      const h=rand(i*3+140), depth=rand(i*3+139), y=423+depth*67;
+      const x=frac(rand(i*3+138)-t*(55+depth*22)/(W+44))*(W+44)-22;
+      p(`M${x} ${y}q${4+h*17} ${-2-h*3} ${11+h*20} 0q${-9-h*18} ${1+h*2} ${-11-h*20} 0`,h>.68?'#c191a33b':'#a188a826');
+    }
+    for(let i=0;i<21;i++) {
+      const a=rand(i*7+633), b=rand(i*7+635), c=rand(i*7+637);
+      const x=frac(a-t*(15+c*14)/W)*W, y=226+b*201+Math.sin(t*1.55+i)*8;
+      const glow=(Math.sin(t*2+i*3.4)+1)/2;
+      ctx.globalAlpha=.35+.58*glow;
+      if (i%3===0) haze(x,y,11+c*9,'#ffc27d66');
+      oval(x,y,.75+1.27*c,.75+1.27*c,'#ffe0a0');
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function mushroom(x,y,s,flip) {
+    ctx.save();ctx.translate(x,y);ctx.scale(s*flip,s);
+    haze(0,-19,30,'#ffa97844');
+    p('M-3 4 Q1 -9 -2 -20 L3 -20 Q6 -6 4 4Z','#ddad91','#27182c',1.1);
+    p('M-18 -18 Q-15 -30 -4 -32 Q8 -36 17 -24 Q21 -19 16 -17 Q-1 -13 -18 -18Z',linear(0,-33,0,-15,[[0,'#f2bc8a'],[.52,'#bf7185'],[1,'#67415d']]),'#352134',1.2);
+    p('M-14 -19 Q1 -16 15 -19',null,'#efa98a',1.45);
+    oval(-4,-27,2.5,1.3,'#ffdec9');oval(6,-26,1.3,1,'#ffdec9');
+    ctx.restore();
+  }
+  function front(t) {
+    const offset=t*76, first=Math.floor(offset/65)-2;
+    for(let n=first;n<first+Math.ceil(W/65)+5;n++) {
+      const x=n*65-offset+34*rand(n*5+516), y=467+23*rand(n*5+517), s=.29+.8*rand(n*5+518);
+      if(rand(n*5+519)>.74) { mushroom(x,y,s,1);mushroom(x+20*s,y+4,s*.62,-1); }
+      ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+      p('M-21 2 Q-31 -8 -35 -17 Q-23 -13 -16 0 Q-21 -18 -14 -29 Q-10 -23 -9 -4 Q-4 -20 5 -24 Q4 -13 -2 -2 Q9 -12 19 -11 Q10 -5 5 4Z', '#1a1424');
+      p('M-9 0 Q-11 -15 -13 -21 M-2 -2 Q2 -11 5 -15',null,'#635070',.9);
+      ctx.restore();
+    }
+    const g=ctx.createLinearGradient(0,460,0,H);
+    g.addColorStop(0,'#110c1a00');g.addColorStop(1,'#110c1abd');
+    ctx.fillStyle=g;ctx.fillRect(0,460,W,H-460);
+  }
+
+  function pose(t,charge) {
+    const u=t/.91, bob=2.8*Math.sin(u*TAU*2)+1.25*Math.sin(u*TAU);
+    const scale=minmax(W/951,.79,1.09), roll=Math.sin(t*1.24), lift=Math.sin(u*TAU+1.4);
+    const x=W*.444+Math.min(W*.087,85)*roll+Math.min(W*.075,73)*Math.sin(t*.57-.4);
+    const recoil=Math.exp(-14*Math.max(0,t-lastShot));
+    const y=445, rx=-29+2*lift+3*charge, ry=-126+bob*.54;
+    const bx=103-6*charge-4*recoil+2*Math.sin(t*2), by=ry-53+4*(1-charge);
+    return {x,y,scale,u,bob,rx,ry,bx,by,px:bx-19-62*charge,charge,recoil};
+  }
+  const feet = [-157,-111,75,143], knees=[-100,-74,53,100], hips=[-39,-23,0,17];
+  function legs(m, far) {
+    const ixs = far ? [3,2,1,0] : [0,1,2,3];
+    for (const i of ixs) {
+      const beat=frac(m.u+(i%2)*.5+(far?.5:0)+i*.038), shift=beat<.62?lerp(24,-24,beat/.62):lerp(-24,24,smooth(.62,1,beat));
+      const kneeX=knees[i]+shift*.34+(far?15:0);
+      const kneeY=[-105,-119,-117,-102][i]+(far?-10:0)+m.bob*.62;
+      const footX=feet[i]+shift+(far?15:0);
+      const swing=beat>.62?Math.sin((beat-.62)/.38*Math.PI)**1.5*(far?20:25):0;
+      const footY=(far?-14:4)+(i===1?1:0)-swing;
+      const hx=hips[i]+(far?5:0), hy=-67+m.bob;
+      const shankX=lerp(kneeX,footX,.81)+(i<2?-7:7), shankY=lerp(kneeY,footY,.56);
+      const edge=far?'#1f172c':'#181124', light=far?'#514262':'#9b7ba5', dark=far?'#352a46':'#473350';
+      const upper=`M${hx} ${hy} Q${lerp(hx,kneeX,.68)} ${kneeY+4} ${kneeX} ${kneeY}`;
+      const lower=`M${kneeX} ${kneeY} Q${lerp(kneeX,shankX,.70)} ${kneeY+4} ${shankX} ${shankY} Q${footX} ${footY-24} ${footX} ${footY} l${i<2?-4:4} 1`;
+      p(upper,null,edge,far?15:20); p(lower,null,edge,far?10:13);
+      const g=linear(0,kneeY,0,footY,[[0,light],[.45,dark],[1,far?'#483953':'#7d5b7e']]);
+      p(upper,null,g,far?9:13); p(lower,null,g,far?5:8);
+      oval(kneeX,kneeY,far?4.7:6.5,far?4.1:5.7,light,edge,far?1.5:2);
+      if(!far) p(`M${shankX-1} ${shankY-6} q${i<2?-5:5} 10 ${i<2?-6:6} 16`,null,'#c39bb360',1.6);
+    }
+  }
+  function carapace(m) {
+    ctx.save();ctx.translate(0,m.bob);
+    const abdomen=linear(-85,-139,-41,-39,[[0,'#ad8bb5'],[.21,'#7a618e'],[.57,'#4f3a62'],[1,'#2b1f39']]);
+    p('M-120 -73 C-132 -102 -111 -134 -81 -144 C-41 -158 1 -142 12 -113 C22 -81 0 -49 -37 -40 C-75 -31 -108 -44 -120 -73Z',abdomen,'#181123',4.1);
+    p('M-112 -106 C-96 -141 -50 -151 -14 -137',null,'#e6bed6bc',2.1);
+    p('M-89 -134 Q-110 -115 -109 -87 Q-107 -67 -93 -59 M-70 -138 Q-92 -109 -87 -79 Q-85 -65 -72 -54',null,'#d0a3bd40',1.8);
+    p('M-67 -120 Q-45 -125 -22 -109 Q-29 -92 -49 -87 Q-47 -102 -67 -120Z','#a277aa9c');
+    p('M-63 -117 Q-50 -116 -43 -107 Q-50 -101 -54 -92 Q-54 -107 -63 -117Z','#d49bb9');
+    oval(-76,-117,3.3,2.5,'#e8b1c8');oval(-75,-101,2.2,1.7,'#d8a3bf');
+    const head=linear(13,-111,48,-37,[[0,'#a888ab'],[.44,'#60456f'],[1,'#32213e']]);
+    p('M-9 -79 C-5 -101 17 -111 41 -107 Q68 -103 75 -79 Q82 -53 59 -43 Q26 -32 4 -51 Q-13 -62 -9 -79Z',head,'#1a1226',4);
+    p('M3 -92 Q22 -108 46 -102 Q59 -99 65 -91',null,'#d1a7c283',2);
+    p('M43 -55 Q49 -50 56 -54 Q55 -40 50 -38 Q45 -39 43 -55Z','#bd9faf','#291c36',2);
+    p('M62 -56 Q66 -54 71 -58 Q72 -47 68 -44 Q65 -44 62 -56Z','#dec0b4','#291c36',1.6);
+    oval(49,-77,10.9,9.7,'#271829','#b78ba2',1.8,-.22);
+    oval(68,-80,7.5,8.1,'#271829','#b78ba2',1.5,-.14);
+    haze(50,-76,20,'#ff9e6338');
+    oval(51,-77,6.7,6.4,'#fb9f6e');oval(69,-80,4.4,5.2,'#ffb486');
+    oval(53,-78.7,2.7,2.4,'#fff1c9');oval(70,-81.7,1.8,2,'#fff1c9');
+    oval(34,-68,3.1,2,'#eda888');oval(44,-61,2.2,1.6,'#eaa58c');
+    ctx.restore();
+  }
+  const bone = '#f5ddc2', boneShade = '#b19aac', outline = '#352436';
+  function joint(x,y,r,fill=bone) { oval(x,y,r,r*.94,fill,outline,1.9); }
+  function limb(x,y,a,b,w,far=false) {
+    line(x,y,a,b,outline,w+3.8);
+    line(x,y,a,b,far?boneShade:bone,w);
+    line(x-.6,y-1,a-.6,b-1,far?'#dbc1c3':'#fff4dd',w*.26);
+    joint(x,y,w*.57,far?boneShade:bone);joint(a,b,w*.57,far?boneShade:bone);
+  }
+  function skull(x,y,t,charge) {
+    ctx.save();ctx.translate(x,y);ctx.rotate(.045+.075*charge+.045*Math.sin(t*4.1));
+    const ivory=linear(-25,-29,16,28,[[0,'#fdf0da'],[.46,'#fae3cd'],[1,'#caa5a9']]);
+    p('M-32 1 C-38 -17 -27 -32 -9 -37 C10 -43 31 -34 37 -20 Q41 -8 35 2 Q35 10 29 15 L28 23 Q23 32 11 33 L1 33 Q-8 31 -11 26 L-17 20 Q-28 18 -32 1Z',ivory,outline,3.1);
+    p('M-28 -5 Q-27 13 -15 17 L-8 19 -5 28 Q-10 27 -13 24 L-18 21 Q-27 18 -31 7Z','#bd9bac8c');
+    p('M-27 -15 C-21 -29 -8 -33 5 -34',null,'#fff8e745',3);
+    p('M-14 -28 l7 3 4 -3 5 1',null,'#af8e9b',1.3);
+    oval(6,-5,10.6,12.4,'#38263c',null,1,.20);
+    oval(28,-7,6.4,9.9,'#38263c',null,1,.25);
+    const blink=Math.pow(Math.max(0,Math.cos(t*1.7+1.4)),37);
+    oval(10,-4.4,3.8,Math.max(.6,5.7*(1-blink)),'#ffb77e',null,1,.19);
+    oval(30,-7,2.7,Math.max(.5,4.3*(1-blink)),'#ffb77e',null,1,.19);
+    oval(11.2,-6.4,1.5,Math.max(.4,1.8*(1-blink)),'#fff3c9');
+    p('M19 3 Q21 3 24 10 Q22 12 20 9 Q16 12 16 9 Q16 7 19 3Z','#54384a');
+    p('M-1 17 Q14 22 29 16 M5 18 l1 7 M12 19 l1 7 M20 19 v6 M26 17 v5',null,'#694b58',1.45);
+    ctx.restore();
+  }
+  function rider(m,t) {
+    const {rx:x,ry:y,bx,by,px,charge} = m;
+    const ct = 4*Math.sin(t*6)+2*Math.sin(t*10);
+    // Saddle and the legs stay seated as the spider bobs.
+    p(`M-63 ${y+1} Q-37 ${y-11} -8 ${y-1} Q7 ${y+12} 11 ${y+36} L-23 ${y+49} Q-49 ${y+35} -63 ${y+1}Z`,'#773f5b','#2c1d33',3);
+    p(`M-59 ${y+4} Q-33 ${y-5} -10 ${y+4} Q1 ${y+17} 4 ${y+32} L-23 ${y+42}`,null,'#dfa58e',2);
+    p(`M-49 ${y+7} Q-34 ${y+25} -31 ${y+46}`,null,'#4c2d47',5);
+    limb(x-9,y,x-37,y+17,8,true);limb(x-37,y+17,x-28,y+38+ct*.24,7,true);
+    limb(x+4,y+3,x+30,y+18,9);limb(x+30,y+18,x+16,y+43+ct*.29,8);
+    p(`M${x+12} ${y+43} q12 -2 14 4 q0 4 -15 4 q-4 -4 1 -8Z`,bone,outline,1.8);
+    p(`M${x-14} ${y-4} Q${x-4} ${y-11} ${x+9} ${y-7} Q${x+20} ${y-1} ${x+12} ${y+6} L${x+2} ${y+10} ${x-8} ${y+5} Q${x-14} ${y+3} ${x-14} ${y-4}Z`,bone,outline,2.5);
+    limb(x-4,y-4,x,y-53,7.5);
+    for(let i=0;i<4;i++) {
+      const w=18-2.5*i, q=y-43+i*8;
+      const r=`M${x-4} ${q-5} Q${x-18+i*1.8} ${q-8} ${x-15+i*1.5} ${q} Q${x-7} ${q+10} ${x+5} ${q+7} Q${x+w} ${q+4} ${x+w} ${q-1} Q${x+16} ${q-4} ${x+7} ${q-5}`;
+      p(r,null,outline,7);p(r,null,i===3?'#dbc0b9':bone,4.3);
+    }
+    const scarf=`M${x-4} ${y-59} C${x-24} ${y-61} ${x-35} ${y-56+ct} ${x-48} ${y-66+ct*.8} Q${x-67} ${y-80+ct} ${x-94} ${y-72+ct*1.7} L${x-86} ${y-61+ct*1.6} ${x-97} ${y-54+ct*1.6} Q${x-70} ${y-67+ct*.85} ${x-52} ${y-53+ct} Q${x-27} ${y-37} ${x-6} ${y-48}Z`;
+    p(scarf,linear(x,y-70,x-95,y-48,[[0,'#f2ae91'],[.45,'#cb7d91'],[1,'#974f78']]),outline,2.1);
+    limb(x+1,y-47,x+4,y-65,7);
+    skull(x+6,y-81,t,charge);
+    p(`M${x-11} ${y-56} Q${x+2} ${y-49} ${x+18} ${y-55} L${x+16} ${y-47} Q${x+3} ${y-40} ${x-10} ${y-47}Z`,'#d3848b',outline,1.8);
+    p(`M${x-9} ${y-53} Q${x+3} ${y-48} ${x+15} ${y-52}`,null,'#ffbc9b',1.5);
+    // The raised arm holds the bow; the other arm pulls the string back.
+    limb(x+8,y-43,bx-35,by+13,7,true);limb(bx-35,by+13,bx+4,by,6.5,true);
+    const elx=lerp(x+12,px-31,.76), ely=by+23+8*(1-charge);
+    limb(x-8,y-41,elx,ely,7.3);limb(elx,ely,px,by+1,6.7);
+    ctx.save();ctx.translate(bx,by);
+    const bow=`M-14 -46 Q16 -37 14 -13 Q12 -3 5 0 Q12 3 14 13 Q16 37 -14 46`;
+    p(bow,null,'#321d2f',9.5);
+    p(bow,null,linear(0,-46,0,46,[[0,'#f8c399'],[.49,'#ac5f66'],[1,'#efae86']]),5.6);
+    p('M-14 -46 l5 2 M-14 46 l5 -2 M5 -4 v8',null,'#ffe2b4',3.2);
+    p(`M-14 -46 ${px-bx} 1 -14 46`,null,'#f5d7cc',1.6);
+    ctx.restore();
+    joint(bx+4,by,5.7,boneShade);joint(px,by+1,4.4);
+  }
+  function arrow(x,y,angle,len,alpha) {
+    if (alpha<=0) return;
+    ctx.save(); ctx.globalAlpha=alpha;ctx.translate(x,y); ctx.rotate(angle);
+    line(0,0,len-7,0,'#4a293b',4.2);
+    line(0,-.5,len-4,-.5,'#ffd8a5',2.2);
+    p('M3 0 -2 -4 10 -3 15 0 10 3 -2 4Z','#e9a0ab','#5d344c',1.25);
+    p(`M${len} 0 l-11 -5 3 5 -3 5Z`,'#fff0c4','#ed9d7c',1.05);
+    ctx.restore();
+  }
+  function currentCharge() {
+    if(manual) return lerp(manual.charge,1,smooth(manual.start,nextShot,time));
+    const q=1-(nextShot-time)/PERIOD;
+    return smooth(.13,.99,q);
+  }
+  function fire(at) {
+    const m=pose(at,1);
+    const x=m.x+m.px*m.scale, y=m.y+m.by*m.scale;
+    arrows.push({x,y,at,len:85*m.scale,v:Math.max(318,W*.43)});
+    for(let j=0;j<14;j++) {
+      const a=rand(j+at*289), b=rand(j*7+at*475);
+      motes.push({x:x+89*m.scale,y,dx:40+a*145,dy:(b-.48)*133,life:.19+a*.34,at,r:.7+a*2.5});
+    }
+    lastShot=at;
+  }
+  function projectiles(t) {
+    for(const a of arrows) {
+      const dt=Math.max(0,t-a.at), x=a.x+a.v*dt, y=a.y-46*dt+15*dt*dt;
+      const angle=Math.atan2(-46+30*dt,a.v), alpha=1-smooth(W-24,W+106,x);
+      const tip=x+a.len-5, length=Math.min(146,dt*350+6);
+      const g=linear(tip-length,y,tip,y,[[0,'#ffc88700'],[1,'#ffc087cf']]);
+      ctx.globalAlpha=alpha*.62;
+      p(`M${tip-length} ${y+length*.095} Q${tip-40} ${y-2} ${tip} ${y-5} L${tip} ${y+5} Q${tip-37} ${y+4} ${tip-length} ${y+length*.095}Z`,g);
+      ctx.globalAlpha=alpha;
+      haze(tip,y,21,'#ffc79473');ctx.globalAlpha=1;
+      arrow(x,y,angle,a.len,alpha);
+    }
+    for(const a of motes) {
+      const dt=Math.max(0,t-a.at), alpha=1-dt/a.life;
+      if (alpha<=0) continue;
+      ctx.globalAlpha=alpha;
+      diamond(a.x+a.dx*dt,a.y+a.dy*dt+26*dt*dt,a.r*(1+alpha),'#ffe0a4');
+    }
+    ctx.globalAlpha=1;
+  }
+  function draw() {
+    if(!ctx) return;
+    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+    ctx.lineJoin='round';ctx.lineCap='round';
+    scenery(time);
+    const m=pose(time,currentCharge());
+    ctx.save();ctx.translate(m.x,m.y);ctx.scale(m.scale,m.scale);
+    ctx.save();ctx.scale(1,.14);haze(-13,16,171,'#0c0916df');ctx.restore();
+    legs(m,true);carapace(m);legs(m,false);rider(m,time);
+    const q=1-(nextShot-time)/PERIOD;
+    arrow(m.px,m.by-.4,-.027,85,manual?1:smooth(.07,.31,q));
+    ctx.restore();
+    projectiles(time);
+    front(time);
+    const vignette=ctx.createRadialGradient(W*.52,222,Math.min(152,W*.24),W*.52,222,Math.max(334,W*.64));
+    vignette.addColorStop(0,'#100a1600');vignette.addColorStop(1,'#100a1690');
+    ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
+  }
+  function resize() {
+    const bounds=view.getBoundingClientRect();
+    if(bounds.width<1 || bounds.height<1) return;
+    const dpr=Math.min(window.devicePixelRatio || 1,2);
+    W=H*bounds.width/bounds.height;
+    const width=Math.round(bounds.width*dpr),height=Math.round(bounds.height*dpr);
+    if(canvas.width!==width) canvas.width=width;
+    if(canvas.height!==height) canvas.height=height;
+    draw();
+  }
+  function loop(stamp) {
+    frameId=0;
+    if(!playing) return;
+    time+=lastFrame?minmax((stamp-lastFrame)/1000,0,.064)*rate:0;
+    lastFrame=stamp;
+    if(time>=nextShot) { fire(nextShot);nextShot+=PERIOD;manual=null; }
+    arrows=arrows.filter(a=>time-a.at<3.6);
+    motes=motes.filter(a=>time-a.at<a.life);
+    draw();
+    frameId=requestAnimationFrame(loop);
+  }
+  function playState(on) {
+    playing=on; lastFrame=0;
+    status.dataset.playing=String(on);
+    statusText.textContent=on?'循环播放':'已暂停';
+    playLabel.textContent=on?'暂停':'播放';
+    playGlyph.setAttribute('d',on?'M8 5h3v14H8zm5 0h3v14h-3z':'M8 4v16l12-8z');
+    if(!on && frameId) { cancelAnimationFrame(frameId);frameId=0; }
+    if(on && !frameId) frameId=requestAnimationFrame(loop);
+  }
+  function quickShot() {
+    if(!playing) playState(true);
+    if(manual || time-lastShot<.18) return;
+    manual={start:time,charge:currentCharge()};
+    nextShot=time+.24;
+  }
+  if(!ctx) {
+    statusText.textContent='动画不可用';
+    for(const item of document.querySelectorAll('button')) item.disabled=true;
+    return;
+  }
+  play.addEventListener('click',()=>playState(!playing));
+  document.getElementById('restart').addEventListener('click',()=>{
+    time=START;nextShot=PERIOD;lastShot=-10;manual=null;arrows=[];motes=[];lastFrame=0;draw();
+  });
+  document.getElementById('shoot').addEventListener('click',quickShot);
+  const speedButtons=[...document.querySelectorAll('[data-speed]')];
+  for(const button of speedButtons) button.addEventListener('click',()=>{
+    rate=Number(button.dataset.speed);
+    for(const option of speedButtons) option.setAttribute('aria-pressed',String(button===option));
+  });
+  document.addEventListener('keydown',ev=>{
+    if(ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    if(ev.code==='Space' && !ev.target.closest?.('button')) {ev.preventDefault();playState(!playing);}
+    if(ev.code==='KeyF') {ev.preventDefault();quickShot();}
+  });
+  motionPreference.addEventListener?.('change',ev=>{if(ev.matches) playState(false);});
+  new ResizeObserver(resize).observe(view);
+  resize();playState(playing);
+})();
+</script>
+</body>
+</html>
