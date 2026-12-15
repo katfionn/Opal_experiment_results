@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>骷髅 Spider Archer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1a0b0b 0%, #2d1b1b 50%, #0f0a0a 100%);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+            background: transparent;
+        }
+        .overlay {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            text-align: center;
+            z-index: 10;
+        }
+        .overlay h1 {
+            font-size: 32px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 8px;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+        }
+        .overlay p {
+            font-size: 14px;
+            color: rgba(255, 0, 0, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div class="overlay">
+        <h1>Skeleton Spider Archer</h1>
+        <p>骷髅骑蜘蛛 · 边走边射</p>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 骨骼类
+        class Bone {
+            constructor(x, y, length, angle, color = '#f5e6d3') {
+                this.x = x;
+                this.y = y;
+                this.length = length;
+                this.angle = angle;
+                this.color = color;
+                this.lineWidth = 4;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.lineWidth;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(this.length, 0);
+                ctx.stroke();
+
+                // 骨节
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                ctx.arc(this.length, 0, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            getEndPos() {
+                return {
+                    x: this.x + this.length * Math.cos(this.angle),
+                    y: this.y + this.length * Math.sin(this.angle)
+                };
+            }
+        }
+
+        // 蜘蛛类
+        class Spider {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.legAngle = 0;
+                this.legSpeed = 0.15;
+                this.legSpread = Math.PI / 6;
+            }
+
+            update(time) {
+                this.legAngle = Math.sin(time * this.legSpeed) * this.legSpread;
+            }
+
+            draw() {
+                // 腹部
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.fillStyle = '#1a1a1a';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 25, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 腹部花纹
+                ctx.strokeStyle = '#cc0000';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(-5, -8);
+                ctx.lineTo(5, -8);
+                ctx.moveTo(0, -8);
+                ctx.lineTo(0, 8);
+                ctx.stroke();
+
+                // 头胸部
+                ctx.fillStyle = '#1a1a1a';
+                ctx.beginPath();
+                ctx.arc(0, -5, 12, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 眼睛
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(-6, -8, 2.5, 0, Math.PI * 2);
+                ctx.arc(6, -8, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 前螯
+                ctx.strokeStyle = '#f5e6d3';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-8, -5);
+                ctx.lineTo(-18, -12);
+                ctx.moveTo(8, -5);
+                ctx.lineTo(18, -12);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            drawLegs(legOffset) {
+                const numLegs = 8;
+                const legLength = 45;
+                const baseAngle = this.legAngle;
+
+                ctx.strokeStyle = '#3a2a2a';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+
+                for (let i = 0; i < numLegs; i++) {
+                    ctx.save();
+                    const legX = this.x + Math.cos((i / numLegs) * Math.PI * 2 + legOffset) * 8;
+                    const legY = this.y + Math.sin((i / numLegs) * Math.PI * 2 + legOffset) * -5;
+                    
+                    const angle = (i / numLegs) * Math.PI * 2 + baseAngle + (i % 2 === 0 ? 0.3 : -0.3);
+                    
+                    ctx.translate(legX, legY);
+                    ctx.rotate(angle);
+                    
+                    // 主腿
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(legLength, 0);
+                    ctx.stroke();
+
+                    // 腿节
+                    ctx.fillStyle = '#3a2a2a';
+                    ctx.beginPath();
+                    ctx.arc(legLength * 0.4, 0, 2, 0, Math.PI * 2);
+                    ctx.arc(legLength * 0.7, 0, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+        }
+
+        // 骷髅射手类
+        class SkeletonArcher {
+            constructor(spider) {
+                this.spider = spider;
+                this.bodyAngle = 0;
+                this.walkOffset = 0;
+                this.walkSpeed = 0.15;
+                this.arrowCooldown = 0;
+                this.arrowTimer = 0;
+            }
+
+            update(time) {
+                // 身体随蜘蛛移动轻微摆动
+                this.walkOffset = Math.sin(time * this.walkSpeed) * 0.1;
+                this.bodyAngle = Math.sin(time * this.walkSpeed * 0.8) * 0.05;
+
+                // 射箭逻辑
+                this.arrowTimer++;
+                if (this.arrowCooldown > 0) {
+                    this.arrowCooldown--;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.spider.x, this.spider.y - 25);
+
+                // 身体
+                ctx.save();
+                ctx.rotate(this.bodyAngle);
+                ctx.fillStyle = '#3a2a2a'; // 黑色斗篷
+                
+                // 斗篷形状
+                ctx.beginPath();
+                ctx.moveTo(0, -10);
+                ctx.lineTo(-12, 30);
+                ctx.lineTo(12, 30);
+                ctx.closePath();
+                ctx.fill();
+
+                // 头骨
+                ctx.fillStyle = '#f5e6d3';
+                ctx.beginPath();
+                ctx.arc(0, -18, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 眼睛
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(-4, -20, 2.5, 0, Math.PI * 2);
+                ctx.arc(4, -20, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 颅骨孔洞
+                ctx.fillStyle = '#1a0a0a';
+                ctx.beginPath();
+                ctx.arc(0, -20, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+
+                // 右手（持弓）
+                this.drawArm(12, -5, this.walkOffset, true);
+
+                // 左手（拉弦）
+                this.drawArm(-12, -5, -this.walkOffset, false);
+
+                ctx.restore();
+            }
+
+            drawArm(x, y, armOffset, isRightArm) {
+                ctx.save();
+                ctx.translate(this.spider.x + x, this.spider.y - 25 + y);
+                
+                // 肩膀
+                ctx.fillStyle = '#3a2a2a';
+                ctx.beginPath();
+                ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 上臂
+                const shoulderAngle = isRightArm ? Math.PI / 4 + armOffset : Math.PI / 2 + armOffset;
+                const upperArmLen = 14;
+                const upperArmEnd = {
+                    x: upperArmLen * Math.cos(shoulderAngle),
+                    y: upperArmLen * Math.sin(shoulderAngle)
+                };
+
+                ctx.strokeStyle = '#f5e6d3';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(upperArmEnd.x, upperArmEnd.y);
+                ctx.stroke();
+
+                // 小臂
+                const elbowAngle = isRightArm ? shoulderAngle + Math.PI / 8 : shoulderAngle - Math.PI / 4;
+                const lowerArmLen = 12;
+                const lowerArmEnd = {
+                    x: upperArmEnd.x + lowerArmLen * Math.cos(elbowAngle),
+                    y: upperArmEnd.y + lowerArmLen * Math.sin(elbowAngle)
+                };
+
+                ctx.beginPath();
+                ctx.moveTo(upperArmEnd.x, upperArmEnd.y);
+                ctx.lineTo(lowerArmEnd.x, lowerArmEnd.y);
+                ctx.stroke();
+
+                // 手/持弓位置
+                ctx.fillStyle = '#f5e6d3';
+                ctx.beginPath();
+                ctx.arc(lowerArmEnd.x, lowerArmEnd.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 弓
+                if (isRightArm) {
+                    this.drawBow(lowerArmEnd.x, lowerArmEnd.y, elbowAngle);
+                }
+
+                // 弓箭
+                this.drawArrow(lowerArmEnd.x, lowerArmEnd.y, elbowAngle);
+
+                ctx.restore();
+            }
+
+            drawBow(bowX, bowY, angle) {
+                ctx.save();
+                ctx.translate(bowX, bowY);
+                ctx.rotate(angle);
+
+                ctx.strokeStyle = '#8b4513';
+                ctx.lineWidth = 3;
+                ctx.fillStyle = '#cd853f';
+
+                // 弓身
+                ctx.beginPath();
+                ctx.arc(8, 0, 16, Math.PI / 2, -Math.PI / 2, true);
+                ctx.stroke();
+
+                // 弓臂装饰
+                ctx.fillStyle = '#8b4513';
+                ctx.fillRect(0, -2, 5, 4);
+
+                // 弓弦
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(16, 0);
+                ctx.stroke();
+
+                // 拉弦点
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(10, 0, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            drawArrow(arrowX, arrowY, angle) {
+                // 如果正在射箭，显示飞行中的箭
+                if (this.arrowCooldown > 15 && this.arrowCooldown <= 20) {
+                    const arrowSpeed = 8;
+                    const arrowAngle = angle;
+                    
+                    ctx.save();
+                    ctx.translate(arrowX, arrowY);
+                    ctx.rotate(arrowAngle + Math.PI / 2);
+                    
+                    const arrowOffset = (20 - this.arrowCooldown) * arrowSpeed;
+                    
+                    // 箭杆
+                    ctx.strokeStyle = '#8b4513';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(arrowOffset, -2);
+                    ctx.lineTo(arrowOffset + 25, -2);
+                    ctx.lineTo(arrowOffset + 25, 2);
+                    ctx.lineTo(arrowOffset, 2);
+                    ctx.closePath();
+                    ctx.stroke();
+
+                    // 箭头
+                    ctx.fillStyle = '#c0c0c0';
+                    ctx.beginPath();
+                    ctx.moveTo(arrowOffset + 25, -2);
+                    ctx.lineTo(arrowOffset + 32, -6);
+                    ctx.lineTo(arrowOffset + 32, 6);
+                    ctx.lineTo(arrowOffset + 25, 2);
+                    ctx.fill();
+
+                    // 箭羽
+                    ctx.fillStyle = '#ff0000';
+                    ctx.beginPath();
+                    ctx.moveTo(arrowOffset, 2);
+                    ctx.lineTo(arrowOffset - 4, 5);
+                    ctx.lineTo(arrowOffset - 2, 0);
+                    ctx.lineTo(arrowOffset - 4, -5);
+                    ctx.lineTo(arrowOffset, -2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            shoot() {
+                if (this.arrowCooldown === 0) {
+                    this.arrowCooldown = 30;
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // 箭矢类
+        class Arrow {
+            constructor(x, y, angle, speed = 8) {
+                this.x = x;
+                this.y = y;
+                this.angle = angle;
+                this.speed = speed;
+                this.active = true;
+                this.trail = [];
+            }
+
+            update() {
+                this.x += this.speed * Math.cos(this.angle);
+                this.y += this.speed * Math.sin(this.angle);
+                this.trail.push({x: this.x, y: this.y});
+                if (this.trail.length > 10) this.trail.shift();
+
+                // 边界检查
+                if (this.x < -50 || this.x > width + 50 || this.y < -50 || this.y > height + 50) {
+                    this.active = false;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // 绘制轨迹
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 0.5;
+                ctx.beginPath();
+                if (this.trail.length > 0) {
+                    ctx.moveTo(this.trail[0].x, this.trail[0].y);
+                    for (let i = 1; i < this.trail.length; i++) {
+                        ctx.lineTo(this.trail[i].x, this.trail[i].y);
+                    }
+                }
+                ctx.stroke();
+
+                // 绘制箭
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle + Math.PI / 2);
+
+                // 箭杆
+                ctx.strokeStyle = '#8b4513';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, -2);
+                ctx.lineTo(25, -2);
+                ctx.lineTo(25, 2);
+                ctx.lineTo(0, 2);
+                ctx.closePath();
+                ctx.stroke();
+
+                // 箭头
+                ctx.fillStyle = '#c0c0c0';
+                ctx.beginPath();
+                ctx.moveTo(25, -2);
+                ctx.lineTo(32, -6);
+                ctx.lineTo(32, 6);
+                ctx.lineTo(25, 2);
+                ctx.fill();
+
+                // 箭羽
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.moveTo(0, 2);
+                ctx.lineTo(-4, 5);
+                ctx.lineTo(-2, 0);
+                ctx.lineTo(-4, -5);
+                ctx.lineTo(0, -2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // 粒子效果（死亡蜘蛛/箭矢命中）
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4;
+                this.life = 1.0;
+                this.decay = 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 背景装饰
+        class Background {
+            constructor() {
+                this.clouds = [];
+                for (let i = 0; i < 5; i++) {
+                    this.clouds.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height / 2,
+                        size: 30 + Math.random() * 50,
+                        speed: 0.2 + Math.random() * 0.3
+                    });
+                }
+                this.groundPattern = [];
+                for (let i = 0; i < 20; i++) {
+                    this.groundPattern.push({
+                        x: Math.random() * width,
+                        y: height - 50 + Math.random() * 50,
+                        size: 3 + Math.random() * 5,
+                        alpha: 0.2 + Math.random() * 0.3
+                    });
+                }
+            }
+
+            update() {
+                this.clouds.forEach(cloud => {
+                    cloud.x += cloud.speed;
+                    if (cloud.x > width + 100) {
+                        cloud.x = -100;
+                        cloud.y = Math.random() * height / 2;
+                    }
+                });
+            }
+
+            draw() {
+                // 月亮
+                ctx.save();
+                ctx.fillStyle = '#fffbea';
+                ctx.shadowColor = '#ffcc00';
+                ctx.shadowBlur = 30;
+                ctx.beginPath();
+                ctx.arc(width * 0.7, 100, 60, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 雾气
+                const gradient = ctx.createLinearGradient(0, height - 150, 0, height);
+                gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                gradient.addColorStop(1, 'rgba(30, 10, 10, 0.8)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, height - 150, width, 150);
+
+                // 地面装饰
+                ctx.fillStyle = 'rgba(50, 20, 20, 0.3)';
+                this.groundPattern.forEach(p => {
+                    ctx.globalAlpha = p.alpha;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+
+                // 云朵
+                ctx.fillStyle = 'rgba(50, 20, 20, 0.4)';
+                this.clouds.forEach(cloud => {
+                    ctx.beginPath();
+                    ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                    ctx.arc(cloud.x + cloud.size * 0.5, cloud.y - cloud.size * 0.3, cloud.size * 0.8, 0, Math.PI * 2);
+                    ctx.arc(cloud.x - cloud.size * 0.5, cloud.y - cloud.size * 0.3, cloud.size * 0.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        // 初始化游戏对象
+        const background = new Background();
+        const spider = new Spider(100, height - 80);
+        const skeletonArcher = new SkeletonArcher(spider);
+        const arrows = [];
+        const particles = [];
+
+        let time = 0;
+        let spiderX = 100;
+        let direction = 1;
+        let shootTimer = 0;
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 更新时间
+            time += 0.02;
+            shootTimer++;
+
+            // 背景绘制
+            background.update();
+            background.draw();
+
+            // 蜘蛛移动逻辑
+            if (direction > 0 && spiderX > width - 150) {
+                direction = -1;
+            } else if (direction < 0 && spiderX < 150) {
+                direction = 1;
+            }
+            spiderX += direction * 1.5;
+
+            // 自动射箭
+            if (shootTimer % 120 === 0) {
+                skeletonArcher.shoot();
+            }
+
+            // 更新蜘蛛和骷髅
+            spider.x = spiderX;
+            spider.update(time);
+            skeletonArcher.update(time);
+
+            // 绘制蜘蛛（先画腿）
+            spider.drawLegs(time * 0.5);
+            spider.draw();
+
+            // 绘制骷髅
+            skeletonArcher.draw();
+
+            // 更新和绘制箭矢
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                arrows[i].update();
+                arrows[i].draw();
+                if (!arrows[i].active) {
+                    arrows.splice(i, 1);
+                }
+            }
+
+            // 更新和绘制粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // 创建新的箭矢（从骷髅手中）
+            if (skeletonArcher.arrowCooldown > 15 && skeletonArcher.arrowCooldown <= 18) {
+                const arrowAngle = time * 0.05 + (direction > 0 ? 0 : Math.PI);
+                const startX = spiderX + 15 * Math.cos(arrowAngle);
+                const startY = (height - 25) + 15 * Math.sin(arrowAngle);
+                arrows.push(new Arrow(startX, startY, arrowAngle, 10));
+            }
+
+            // 创建死亡粒子效果（演示用）
+            if (Math.random() < 0.02) {
+                particles.push(new Particle(
+                    Math.random() * width,
+                    height - 100 + Math.random() * 50,
+                    '#cc0000'
+                ));
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 键盘控制
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                skeletonArcher.shoot();
+            }
+        });
+
+        // 启动游戏循环
+        gameLoop();
+    </script>
+</body>
+</html>
