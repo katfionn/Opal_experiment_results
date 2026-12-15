@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>骷髅骑士射箭 - Skeleton Spider Archer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            border: 3px solid #e94560;
+            background: linear-gradient(to bottom, #2d2d44 0%, #1a1a2e 100%);
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+            border-radius: 10px;
+        }
+        .info {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div class="info">骷髅蜘蛛骑士 🏹</div>
+    <canvas id="gameCanvas"></canvas>
+    
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 设置画布大小
+        canvas.width = 1200;
+        canvas.height = 600;
+        
+        // 动画参数
+        let frame = 0;
+        const spiderX = 200;
+        const groundY = 450;
+        
+        // 箭矢数组
+        const arrows = [];
+        
+        // 蜘蛛类
+        class Spider {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.bodyRadius = 40;
+                this.headRadius = 25;
+                this.legLength = 60;
+                this.legCount = 8;
+            }
+            
+            draw(frame) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // 绘制蜘蛛腿
+                ctx.strokeStyle = '#4a4a4a';
+                ctx.lineWidth = 4;
+                
+                for (let i = 0; i < this.legCount; i++) {
+                    const side = i < 4 ? 1 : -1;
+                    const legIndex = i % 4;
+                    const angleOffset = (legIndex - 1.5) * 0.4;
+                    
+                    // 腿部动画
+                    const walkCycle = Math.sin(frame * 0.1 + legIndex * Math.PI / 2) * 0.3;
+                    
+                    const x1 = side * 20;
+                    const y1 = -10;
+                    const x2 = side * (40 + Math.cos(angleOffset) * 30);
+                    const y2 = 10 + Math.sin(angleOffset) * 20 + walkCycle * 20;
+                    const x3 = side * (60 + Math.cos(angleOffset) * 50);
+                    const y3 = 50 + Math.sin(angleOffset) * 30 + walkCycle * 30;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.lineTo(x3, y3);
+                    ctx.stroke();
+                    
+                    // 腿部关节
+                    ctx.fillStyle = '#3a3a3a';
+                    ctx.beginPath();
+                    ctx.arc(x2, y2, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // 绘制蜘蛛身体
+                ctx.fillStyle = '#2a2a2a';
+                ctx.strokeStyle = '#1a1a1a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.bodyRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                // 身体纹理
+                ctx.fillStyle = '#3a3a3a';
+                ctx.beginPath();
+                ctx.arc(-8, -8, 6, 0, Math.PI * 2);
+                ctx.arc(8, -8, 6, 0, Math.PI * 2);
+                ctx.arc(0, 8, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 绘制蜘蛛头部
+                ctx.fillStyle = '#252525';
+                ctx.beginPath();
+                ctx.arc(-45, -5, this.headRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                // 蜘蛛眼睛
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(-50, -10, 4, 0, Math.PI * 2);
+                ctx.arc(-40, -10, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 蜘蛛獠牙
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.moveTo(-55, 5);
+                ctx.lineTo(-53, 15);
+                ctx.lineTo(-51, 5);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.moveTo(-39, 5);
+                ctx.lineTo(-37, 15);
+                ctx.lineTo(-35, 5);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+        }
+        
+        // 骷髅类
+        class Skeleton {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.shootTimer = 0;
+            }
+            
+            draw(frame) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // 身体摇晃
+                const sway = Math.sin(frame * 0.05) * 2;
+                ctx.rotate(sway * 0.02);
+                
+                // 骷髅头
+                ctx.fillStyle = '#f0e6d2';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                
+                // 头骨
+                ctx.beginPath();
+                ctx.arc(0, -120, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                // 眼窝
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(-8, -125, 4, 0, Math.PI * 2);
+                ctx.arc(8, -125, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 鼻孔
+                ctx.beginPath();
+                ctx.moveTo(0, -115);
+                ctx.lineTo(-3, -110);
+                ctx.lineTo(3, -110);
+                ctx.closePath();
+                ctx.fill();
+                
+                // 牙齿
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 1;
+                for (let i = -10; i <= 10; i += 5) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, -105);
+                    ctx.lineTo(i, -100);
+                    ctx.stroke();
+                }
+                
+                // 脊柱
+                ctx.strokeStyle = '#f0e6d2';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, -100);
+                ctx.lineTo(0, -60);
+                ctx.stroke();
+                
+                // 肋骨
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 4; i++) {
+                    const y = -90 + i * 10;
+                    ctx.beginPath();
+                    ctx.moveTo(-15, y);
+                    ctx.bezierCurveTo(-20, y + 5, -20, y + 10, -10, y + 15);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(15, y);
+                    ctx.bezierCurveTo(20, y + 5, 20, y + 10, 10, y + 15);
+                    ctx.stroke();
+                }
+                
+                // 骨盆
+                ctx.beginPath();
+                ctx.arc(0, -55, 15, 0, Math.PI);
+                ctx.stroke();
+                
+                // 腿部（左）
+                ctx.lineWidth = 3;
+                const legSwing = Math.sin(frame * 0.1) * 5;
+                ctx.beginPath();
+                ctx.moveTo(-8, -55);
+                ctx.lineTo(-10 + legSwing, -30);
+                ctx.lineTo(-12 + legSwing, -5);
+                ctx.stroke();
+                
+                // 腿部（右）
+                ctx.beginPath();
+                ctx.moveTo(8, -55);
+                ctx.lineTo(10 - legSwing, -30);
+                ctx.lineTo(12 - legSwing, -5);
+                ctx.stroke();
+                
+                // 手臂和弓
+                const armAngle = Math.sin(frame * 0.08) * 0.1;
+                
+                // 左臂（拉弓）
+                ctx.save();
+                ctx.rotate(armAngle);
+                ctx.beginPath();
+                ctx.moveTo(-10, -90);
+                ctx.lineTo(-25, -85);
+                ctx.lineTo(-35, -80);
+                ctx.stroke();
+                ctx.restore();
+                
+                // 右臂（持弓）
+                ctx.save();
+                ctx.rotate(-armAngle);
+                ctx.beginPath();
+                ctx.moveTo(10, -90);
+                ctx.lineTo(30, -95);
+                ctx.lineTo(45, -95);
+                ctx.stroke();
+                
+                // 弓
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(55, -95, 20, -Math.PI * 0.7, Math.PI * 0.7);
+                ctx.stroke();
+                
+                // 弓弦
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(55 - 14, -95 - 17);
+                ctx.lineTo(45, -95);
+                ctx.lineTo(55 - 14, -95 + 17);
+                ctx.stroke();
+                
+                // 箭
+                if (this.shootTimer % 90 < 70) {
+                    ctx.strokeStyle = '#8B4513';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(45, -95);
+                    ctx.lineTo(25, -95);
+                    ctx.stroke();
+                    
+                    // 箭头
+                    ctx.beginPath();
+                    ctx.moveTo(45, -95);
+                    ctx.lineTo(42, -97);
+                    ctx.lineTo(42, -93);
+                    ctx.closePath();
+                    ctx.fillStyle = '#666';
+                    ctx.fill();
+                    
+                    // 箭羽
+                    ctx.fillStyle = '#ff4444';
+                    ctx.beginPath();
+                    ctx.moveTo(25, -95);
+                    ctx.lineTo(23, -98);
+                    ctx.lineTo(27, -95);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+                
+                this.shootTimer++;
+            }
+            
+            shoot() {
+                if (this.shootTimer % 90 === 70) {
+                    arrows.push(new Arrow(this.x + 60, this.y - 95));
+                }
+            }
+        }
+        
+        // 箭矢类
+        class Arrow {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.speed = 8;
+                this.active = true;
+            }
+            
+            update() {
+                this.x += this.speed;
+                if (this.x > canvas.width) {
+                    this.active = false;
+                }
+            }
+            
+            draw() {
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x - 20, this.y);
+                ctx.stroke();
+                
+                // 箭头
+                ctx.fillStyle = '#666';
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x - 5, this.y - 3);
+                ctx.lineTo(this.x - 5, this.y + 3);
+                ctx.closePath();
+                ctx.fill();
+                
+                // 箭羽
+                ctx.fillStyle = '#ff4444';
+                ctx.beginPath();
+                ctx.moveTo(this.x - 20, this.y);
+                ctx.lineTo(this.x - 22, this.y - 4);
+                ctx.lineTo(this.x - 18, this.y);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+        
+        // 创建角色
+        const spider = new Spider(spiderX, groundY);
+        const skeleton = new Skeleton(spiderX, groundY - 40);
+        
+        // 绘制地面
+        function drawGround() {
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, groundY + 50, canvas.width, canvas.height - groundY - 50);
+            
+            // 地面线
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY + 50);
+            ctx.lineTo(canvas.width, groundY + 50);
+            ctx.stroke();
+            
+            // 地面纹理
+            ctx.strokeStyle = '#2a2a2a';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 30) {
+                ctx.beginPath();
+                ctx.moveTo(i, groundY + 50);
+                ctx.lineTo(i + 10, groundY + 55);
+                ctx.stroke();
+            }
+        }
+        
+        // 绘制背景
+        function drawBackground() {
+            // 星星
+            ctx.fillStyle = '#fff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 137.5 + frame * 0.2) % canvas.width;
+                const y = (i * 97.3) % (groundY - 100);
+                const size = (i % 3) + 1;
+                ctx.fillRect(x, y, size, size);
+            }
+            
+            // 月亮
+            ctx.fillStyle = '#f0e6d2';
+            ctx.beginPath();
+            ctx.arc(1000, 100, 50, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 月亮阴影
+            ctx.fillStyle = '#d0c6b2';
+            ctx.beginPath();
+            ctx.arc(1010, 100, 50, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        // 主动画循环
+        function animate() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景
+            drawBackground();
+            
+            // 绘制地面
+            drawGround();
+            
+            // 绘制蜘蛛
+            spider.draw(frame);
+            
+            // 绘制骷髅
+            skeleton.draw(frame);
+            skeleton.shoot();
+            
+            // 更新和绘制箭矢
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                if (!arrows[i].active) {
+                    arrows.splice(i, 1);
+                } else {
+                    arrows[i].update();
+                    arrows[i].draw();
+                }
+            }
+            
+            frame++;
+            requestAnimationFrame(animate);
+        }
+        
+        // 启动动画
+        animate();
+    </script>
+</body>
+</html>
